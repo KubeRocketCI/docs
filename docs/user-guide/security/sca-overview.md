@@ -15,7 +15,9 @@ The Security section covers security settings, access control, secrets managemen
 
 :::note
 
-* The **Trivy** tool manages **scanning and hardening** views: **Container Scanning**, **Namespace Security**, **Cluster Security** (configuration audits, RBAC, infrastructure, cluster vulnerability reports, compliance benchmarks and related drill-downs), and the **Compliance** entries that mirror those scan types. If **Trivy** is not integrated and running against your cluster/namespaces, **those screens stay empty or without fresh data**.
+* The **Trivy** tool manages **scanning and hardening** views: **Namespace Security**, **Cluster Security** (configuration audits, RBAC, infrastructure, cluster vulnerability reports, compliance benchmarks and related drill-downs), and the **Compliance** entries that mirror those scan types. If **Trivy** is not integrated and running against your cluster/namespaces, **those screens stay empty or without fresh data**.
+
+* **Findings** ([Security Findings](./security-findings)) come from **DefectDojo**: the security scans of the pipelines and the runtime findings of krci-security-operator.
 
 * **SCA** (this portfolio and [Projects](./sca-projects)) comes from **Dependency Track** (BOMs, component vulnerabilities, policies).
 
@@ -24,7 +26,7 @@ The Security section covers security settings, access control, secrets managemen
 
 * **SCA** (Software Composition Analysis) — [Overview](./sca-overview), [Projects](./sca-projects)
 * **SAST** — [SAST](./sca-sast)
-* **Container Scanning** — [Overview](./container-scanning-overview), [Vulnerability Reports](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
+* **Findings** — [Security Findings](./security-findings), [Overview](./container-scanning-overview), [Vulnerabilities](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
 * **Namespace Security** — [Configuration Audits](./namespace-configuration-audits), [RBAC Assessments](./namespace-rbac-assessments), [Infrastructure Assessments](./namespace-infrastructure-assessments)
 * **Cluster Security** — [Compliance](./cluster-compliance), [Configuration Audits](./cluster-configuration-audits), [RBAC Assessments](./cluster-rbac-assessments), [Infrastructure Assessments](./cluster-infrastructure-assessments), [Vulnerability Reports](./cluster-vulnerability-reports)
 * **Compliance** — [Configuration Audits](./compliance-configuration-audits), [RBAC Assessments](./compliance-rbac-assessments), [Infrastructure Assessments](./compliance-infrastructure-assessments), [Vulnerability Reports](./compliance-vulnerability-reports)

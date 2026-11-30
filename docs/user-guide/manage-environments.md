@@ -46,6 +46,7 @@ To view deployment details, click the deployment name in the deployments list. O
 * **Actions** - allows to edit some parameters of the deployment or delete it;
 * **+ Create environment** - displays the **Create new environment** menu;
 * **Environment name (clickable)** - opens the Environment details page;
+* **Security findings** - shows the active runtime findings of the Environment on its card and opens its **Overview** tab. For details, see [Security Findings](./security/security-findings.md#deployment-environments-tab);
 * **Environment status** - displays the status of the created Environment;
 * **Application name (clickable)** - opens the details of the application that is deployed within the stage;
 * **Application deployment status** - displays the deployed application;
@@ -112,9 +113,9 @@ To view the environment data for the existing environment, follow the steps belo
 
 2. Click the environment name. The following blocks will be displayed:
 
-    a. **Overview** - general information and configuration of current environment.
+    a. **Overview** - general information and configuration of current environment. The **Runtime security** card shows the security findings of the Environment namespace. For details, see [Security Findings](./security/security-findings.md#environment-applications-and-overview-tabs).
 
-    b. **Applications** - displays the status of the applications related to the environment and allows for [deploying applications](#deploy-application). Applications health and sync statuses are returned from the Argo CD tool.
+    b. **Applications** - displays the status of the applications related to the environment and allows for [deploying applications](#deploy-application). Applications health and sync statuses are returned from the Argo CD tool. The **Security** column shows the runtime findings of each application.
 
     c. **Pipelines** - displays all the deploy pipeline runs launched for this environment.
 

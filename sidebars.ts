@@ -357,6 +357,7 @@ const sidebars: SidebarsConfig = {
               type: 'category',
               label: 'KubeRocketCI',
               items: [
+                'operator-guide/upgrade/upgrade-krci-3.17',
                 'operator-guide/upgrade/upgrade-krci-3.16',
                 'operator-guide/upgrade/upgrade-krci-3.15',
                 'operator-guide/upgrade/upgrade-krci-3.14',
@@ -505,8 +506,9 @@ const sidebars: SidebarsConfig = {
             'user-guide/security/sca-sast',
             {
               type: 'category',
-              label: 'Container Scanning',
+              label: 'Findings',
               items: [
+                'user-guide/security/security-findings',
                 'user-guide/security/container-scanning-overview',
                 'user-guide/security/container-vulnerability-reports',
                 'user-guide/security/container-exposed-secrets',

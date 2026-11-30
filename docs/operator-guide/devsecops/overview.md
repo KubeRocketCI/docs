@@ -32,6 +32,10 @@ The following tools are built into KubeRocketCI Tekton pipelines and run automat
 
 The pipelines scan images before deployment. To track the vulnerabilities and exposed secrets of the workloads that run in your clusters, install [Trivy Operator](https://aquasecurity.github.io/trivy-operator/) and the KubeRocketCI Security Operator on each cluster. The operator imports the Trivy Operator reports of every namespace into DefectDojo as namespace products, next to the codebase products of the pipelines. For the layout, filters, and close rules, refer to the [Runtime Security Findings in DefectDojo](./runtime-security-findings.md) page.
 
+## Security Findings in the Portal
+
+The KubeRocketCI Portal shows the DefectDojo findings of both producers for projects, Deployments, Environments, and the platform. To connect it, refer to [Configure the KubeRocketCI Portal](./defectdojo.md#configure-the-kuberocketci-portal). For the views, refer to [Security Findings](../../user-guide/security/security-findings.md).
+
 ## Required Integrations
 
 To enable the full security scanning stack, provision the following integration secrets. In the Security-Scan pipeline, `ci-defectdojo` and `ci-dependency-track` are optional — if one is missing, the corresponding upload is skipped gracefully, allowing incremental tool adoption. The SonarQube tasks of the Build and Review pipelines require `ci-sonarqube`, and the Image-Scan-Remote pipeline requires `ci-defectdojo`.

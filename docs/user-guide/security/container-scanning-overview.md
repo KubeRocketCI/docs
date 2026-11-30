@@ -1,64 +1,58 @@
 ---
-title: "Container Scanning Overview"
+title: "Security Overview"
 sidebar_label: "Overview"
-description: "Trivy security overview — container image vulnerabilities and severity breakdown."
+description: "The Security Overview page of the KubeRocketCI portal: the DefectDojo findings of the platform by level, namespace, and codebase, with filters."
 ---
 <!-- markdownlint-disable MD025 -->
 
-# Container Scanning Overview
+# Security Overview
 
 <head>
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/container-scanning-overview" />
 </head>
 
-The **Container Scanning > Overview** page shows the **Trivy Security Overview** dashboard: a summary of container image vulnerabilities for the selected namespace (and cluster) in the portal header.
+The **Security** > **Findings** > **Overview** page shows the findings of the platform in DefectDojo by level, namespace, and codebase. It covers the namespace products of every cluster in DefectDojo: the Runtime findings start on the clusters of the Environments of this installation, and the **Clusters** filter adds the others. For the levels, the states, and the counting rules, refer to [Security Findings](./security-findings.md).
 
-## Key metrics
+![Security Overview page](../../assets/user-guide/security/security-overview.png "Security Overview page")
 
-At the top, four cards summarize the current state:
+## Filters
 
-* **Total Vulnerabilities** — Total number of vulnerabilities across all scanned images.
-* **Critical Vulnerabilities** — Count of critical issues (with a note that they require immediate attention).
-* **Images Scanned** — Number of container images scanned.
-* **Fixable Vulnerabilities** — How many vulnerabilities have a fix available (with a note "Fix available").
+The filters at the top of the page narrow every part of it:
 
-Use these to quickly see exposure and remediation potential.
+* **Level**: **All**, **Runtime**, **Image**, or **Code**.
+* **Clusters**: the clusters of the Runtime findings. The page starts with the clusters of the Environments of this installation, marked `(this installation)`.
+* **Namespace** and **Environment**: one namespace or one Environment of the Runtime findings.
+* **Codebase**: one codebase of the Code and Image findings.
+* **Severity**: one severity, or **All**.
+* **State**: **Active** by default, or **Mitigated**, **False positive**, **Out of scope**, or **Risk accepted**. Running workloads have no **Mitigated** state.
 
-## Severity Breakdown
+The **Clusters**, **Namespace**, and **Environment** filters appear when the Runtime level is in view, and the **Codebase** filter when the Code or Image level is in view.
 
-A table lists vulnerability distribution by severity:
+## Level Cards
 
-| Severity  | Count | Fixable | Distribution |
-|-----------|-------|---------|--------------|
-| Critical  | …     | …       | …% (bar)     |
-| High      | …     | …       | …% (bar)     |
-| Medium    | …     | …       | …% (bar)     |
-| Low       | …     | …       | …% (bar)     |
-| Unknown   | …     | …       | …% (bar)     |
-| **Total** | …     | …       | 100% (bar)   |
+The **Code**, **Image**, and **Runtime** cards show one line per scan type, with the number of scans and the counts by severity:
 
-Each row shows the count, how many are fixable, and a horizontal bar for the share of that severity in the total.
+* **Code**: `Semgrep JSON Report` and `Gitleaks Scan` of the branches of the codebases in view.
+* **Image**: `Trivy Scan` and `Anchore Grype` of the images that the CI security scan scanned.
+* **Runtime**: **Vulnerabilities** and **Exposed secrets** of the workloads that run in the namespaces in view, from `Trivy Operator Scan`.
 
-## Severity Distribution
+A card has no total, because the portal does not add the counts of two scanners. The icon of a line opens the matching findings on the **Vulnerabilities** or **Exposed Secrets** page.
 
-A **donut chart** shows the same breakdown by severity (e.g. Critical, High, Medium, Low, Unknown) with labels and percentages, so you can see at a glance where most issues sit.
+## Top Namespaces and Codebases
 
-## Top Vulnerable Images
+Below the cards are two lists:
 
-A table lists images with the highest vulnerability counts. For each image you typically see:
+* **Namespaces with the most findings**: the namespace, its Environment or `Managed`, the counts by severity, and the number of exposed secrets.
+* **Codebases with the most findings**: the codebase, its scan with the most severe findings with the branch and the image, and the counts by severity.
 
-* Image name (e.g. `library/nginx:latest`).
-* Namespace (e.g. the current namespace).
-* Counts by severity: Critical, High, Medium, Low.
-* Total vulnerability count.
+## Namespaces and Codebases Tabs
 
-Use this to prioritize which images to update or replace.
+The **Namespaces** tab lists the namespace products of each cluster in a table, with the Environment, the counts by severity, and the number of exposed secrets. The namespaces of the Environments and the namespaces that the installation manages come first, under **Environments and managed namespaces**. A namespace is managed when its namespace product carries the tenant tag of the installation, which krci-security-operator writes when it is [configured for it](../../operator-guide/devsecops/runtime-security-findings.md#label-tags). The other namespaces of the cluster follow under **Other namespaces**. A row links to its Environment, to the vulnerabilities and exposed secrets of the namespace, and to the namespace product in DefectDojo.
 
-## Vulnerability Reports
-
-At the bottom of the page, a **Vulnerability Reports** block is shown: *View all container vulnerability scan results*, with an arrow. **Clicking this block opens the [Vulnerability Reports](container-vulnerability-reports) section**, where you can see the full list of container vulnerability scan results and drill into details.
+The **Codebases** tab lists every Code and Image scan of the codebases: the level, the scan with its branch and image, the counts by severity, and the date of the last upload. An image is marked `Own image` or `Third-party image`. A codebase without a scan has a row with `No scan data`. A row links to the **Security Findings** tab of the codebase, to the findings of the scan, and to the test in DefectDojo.
 
 ## Related Articles
 
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Security Findings](./security-findings.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
 * [Exposed Secrets](./container-exposed-secrets.md)

@@ -48,7 +48,7 @@ To install Harbor with Helm, follow the steps below:
       <details>
       <summary><b>Create Secret data with ESO</b></summary>
         ```yaml
-        apiVersion: external-secrets.io/v1beta1
+        apiVersion: external-secrets.io/v1
         kind: ExternalSecret
         metadata:
           name: harbor

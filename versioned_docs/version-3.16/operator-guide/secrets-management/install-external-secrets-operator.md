@@ -29,10 +29,14 @@ helm repo add external-secrets https://charts.external-secrets.io
 
 helm install external-secrets \
    external-secrets/external-secrets \
-    --version 0.18.2 \
+    --version 2.14.0 \
     -n external-secrets \
     --create-namespace
 ```
+
+:::warning
+  External Secrets Operator `2.14.0` no longer serves the `external-secrets.io/v1beta1` API. Before upgrading an existing cluster, migrate all `ExternalSecret`, `SecretStore`, and `ClusterSecretStore` objects to `external-secrets.io/v1`, or upgrade through an intermediate version that serves both APIs (`0.16.2`–`0.18.2`) first.
+:::
 
 :::info
   It is also possible to install External Secrets Operator using the [Cluster Add-Ons](../add-ons-overview.md) or [Operator Lifecycle Manager (OLM)](https://operatorhub.io/operator/external-secrets-operator).

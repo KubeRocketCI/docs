@@ -140,7 +140,7 @@ In order to [Install KubeRocketCI](../install-kuberocketci.md), a list of passwo
 6. Create a SecretStore in the `krci` namespace, and use ServiceAccount for authentication:
 
     ```yaml
-    apiVersion: external-secrets.io/v1beta1
+    apiVersion: external-secrets.io/v1
     kind: SecretStore
     metadata:
       name: krci-vault
@@ -162,7 +162,7 @@ In order to [Install KubeRocketCI](../install-kuberocketci.md), a list of passwo
 7. Each secret must be defined by the `ExternalSecret` object. A code example below creates the `keycloak` secret in the `krci` namespace based on a secret with the same name in the `krci-vault` namespace:
 
     ```yaml
-    apiVersion: external-secrets.io/v1beta1
+    apiVersion: external-secrets.io/v1
     kind: ExternalSecret
     metadata:
       name: keycloak

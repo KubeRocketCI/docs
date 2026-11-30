@@ -1,7 +1,7 @@
 ---
 title: "Exposed Secrets"
 sidebar_label: "Exposed Secrets"
-description: "Detected secrets in container images and workloads in the portal."
+description: "The Exposed Secrets page of the KubeRocketCI portal: the secret findings of the platform in DefectDojo, in the source code and in the running workloads."
 ---
 <!-- markdownlint-disable MD025 -->
 
@@ -11,22 +11,32 @@ description: "Detected secrets in container images and workloads in the portal."
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/container-exposed-secrets" />
 </head>
 
-**Security > Container Scanning > Exposed Secrets** lists **credentials and other sensitive material** found inside **container images** (or related artifacts the scanner inspects), such as API keys, tokens, passwords, or private keys embedded in layers or files. This is **separate from vulnerability (CVE) reporting**: an image can have no critical CVEs and still contain a leaked secret.
+The **Security** > **Findings** > **Exposed Secrets** page lists the credentials and other sensitive values that the scanners found, such as API keys, tokens, passwords, or private keys. Use it to find the secrets to rotate and the code or images to fix. For the levels and the counting rules, refer to [Security Findings](./security-findings.md).
 
-Depending on how your environment is configured, you may get:
+![Exposed Secrets page](../../assets/user-guide/security/security-exposed-secrets.png "Exposed Secrets page")
 
-* **Findings** tied to a scanned image or workload, with **severity** or risk indicators.
-* **Location hints** (path, layer, or context) so you can trace the issue back to a build step, copied config, or baked-in file.
-* Actions or links to **open details** and follow **remediation** guidance.
+The page has two lists:
 
-Use this view to **rotate** any exposed credential and **change the build** so secrets are never committed into images (runtime `Secret` objects, external secrets, CI variables, `.dockerignore`, multi-stage builds without copying `.env`, etc.).
+* **Secrets in source code**: the `Gitleaks Scan` findings in the code of the codebases, from the security scan pipeline.
+* **Secrets in running workloads**: the exposed secrets that Trivy Operator found in the images of the running workloads, from krci-security-operator.
 
-This is how this fits Container Scanning:
+## Filters
 
-* [Container Scanning Overview](./container-scanning-overview.md) — high-level image risk for the namespace.
-* [Container Vulnerability Reports](./container-vulnerability-reports.md) — CVE-style drill-down per image.
+The filters are the following:
+
+* **Codebase**: the codebase of the secrets in source code.
+* **Clusters** and **Namespace**: the place of the secrets in running workloads.
+* **Severity**: one severity, or **All**.
+* **State**: **Active** by default, or **Mitigated**, **False positive**, **Out of scope**, or **Risk accepted**. Running workloads have no **Mitigated** state.
+
+## Secrets Lists
+
+Both lists have the **Severity**, **Rule**, **File : line**, and **Found in** columns. The **Found in** column shows the codebase and the branch of a secret in source code, and the cluster, namespace, workload, and container of a secret in a running workload. The icon at the end of a row opens the finding in DefectDojo, and each list has its own pages.
+
+The portal shows the rule and the file of a secret, and the line of a secret in source code, never the secret value. Rotate an exposed credential, then remove it from the code or the image: keep it in a Kubernetes Secret or an external secret store, and keep files such as `.env` out of the image build.
 
 ## Related Articles
 
-* [Container Scanning Overview](./container-scanning-overview.md)
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Security Findings](./security-findings.md)
+* [Security Overview](./container-scanning-overview.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)

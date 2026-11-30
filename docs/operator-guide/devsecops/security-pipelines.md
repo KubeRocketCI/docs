@@ -302,6 +302,16 @@ Product Type: "KubeRocketCI"
 
 The image tests store the image tag as the test `version`, or `sha256:` and the first 12 characters of the digest when the reference has a digest and no tag. In the security-scan pipelines, the code security tests and the image tests store the `git-source-revision` of the run as the test branch (`branch_tag`). The code security tests have no version, because the pipelines do not pass `DD_VERSION`.
 
+From edp-tekton 0.30.0, the `security`, `image-scan-chart`, and `image-scan-remote` tasks tag every test that they upload, in lowercase:
+
+| Tag | Value | Tests |
+|---|---|---|
+| `app.edp.epam.com/codebase` | The codebase name | All |
+| `app.edp.epam.com/tenant` | The namespace of the pipeline run, that is, the platform namespace | All |
+| `oci-image` | The normalized image name. See [Image Name Normalization](#image-name-normalization) | Image tests |
+
+The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. Its views of a codebase, such as the **Security Findings** tab of a project, also need the test branch to be a branch of the codebase, so a test that only `image-scan-remote` uploaded appears on the **Vulnerabilities** page of the portal only. A test uploaded by an earlier version has no tags, so the portal finds it after the next scan into it.
+
 ### Engagement Naming Strategy
 
 | Scan Source | Engagement Name | Rationale |
@@ -370,6 +380,8 @@ Parameters sent only when they have a value:
 | `version` | The `DD_VERSION` task parameter. The pipelines do not pass it | `security`, `image-scan` |
 | `branch_tag` | The `CODEBASE_BRANCH` task parameter: the `git-source-revision` of the security-scan pipeline run | `security`, `image-scan-chart` |
 | `branch_tag` | The `DD_BRANCH_TAG` task parameter | `image-scan` |
+| `tags` | `app.edp.epam.com/codebase:<codebase>`, `app.edp.epam.com/tenant:<namespace>`, and `oci-image:<image name>` on image tests. From edp-tekton 0.30.0 | `security`, `image-scan-chart`, `image-scan-remote` |
+| `commit_hash` | The `COMMIT_HASH` task parameter, when the run passes it. From edp-tekton 0.30.0 | `security`, `image-scan-chart`, `image-scan-remote` |
 
 The `image-scan-remote` task sends no `branch_tag`. A response other than `2xx` fails the task.
 

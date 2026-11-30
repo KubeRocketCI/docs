@@ -1,7 +1,7 @@
 ---
 
 title: "Feature Is Not Configured"
-description: "Troubleshooting guide for the KubeRocketCI portal messages 'environment variable is not configured', 'Metrics are not configured', and 'Configuration Error', with the table of portal environment variables that enable SonarQube, Dependency-Track, Tekton Results, Prometheus, GitFusion, and krci-audit."
+description: "Troubleshooting guide for the KubeRocketCI portal messages 'environment variable is not configured', 'DefectDojo is not connected', 'Metrics are not configured', and 'Configuration Error', with the table of portal environment variables that enable SonarQube, Dependency-Track, DefectDojo, Tekton Results, Prometheus, GitFusion, and krci-audit."
 sidebar_label: "Feature Is Not Configured"
 
 ---
@@ -23,6 +23,8 @@ A page of the KubeRocketCI portal shows one of the following messages instead of
 
   ![DepTrack](../../assets/operator-guide/troubleshooting/variable-not-configured-dt.png "DepTrack")
 
+  ![DefectDojo is not connected](../../assets/operator-guide/troubleshooting/variable-not-configured-dd.png "DefectDojo is not connected")
+
   ![Prometheus (PipelineRun)](../../assets/operator-guide/troubleshooting/metrics-not-configured.png "Prometheus (PipelineRun)")
 
 
@@ -31,6 +33,7 @@ A page of the KubeRocketCI portal shows one of the following messages instead of
 |-------|---------|
 | The **Code Quality** tab of a project | `Failed to load SonarQube data` with the description `SONAR_HOST_URL environment variable is not configured` or `SONAR_TOKEN environment variable is not configured` |
 | The **Dependencies** tab of a project | `Failed to load DependencyTrack data` with the description `DEPENDENCY_TRACK_URL environment variable is not configured` or `DEPENDENCY_TRACK_API_KEY environment variable is not configured` |
+| The [security findings](../../user-guide/security/security-findings.md) views | `DefectDojo is not connected` with the description `The portal has no DefectDojo connection. Set the DefectDojo URL in the portal chart values and the token in the portal secret.` |
 | The **Pipeline Metrics** page | `Failed to load metrics` with the description `TEKTON_RESULTS_URL environment variable is not configured` |
 | The **Monitoring** tab of a PipelineRun or a stage | `Metrics are not configured. Set PROMETHEUS_URL on the server.` |
 | The whole portal, instead of any page | `Configuration Error` and `Failed to load server configuration. Please check your deployment environment variables.` |
@@ -45,7 +48,7 @@ When the upstream service sends a request identifier, the block also shows `Requ
 
 ## Cause
 
-The portal reads the addresses of external services from environment variables of the portal Deployment. The non-sensitive values come from the `portal-config` ConfigMap, which Helm renders from the `krci-portal.configEnv` values. The tokens come from the `portal-secret` Secret. If a variable is missing or empty, the portal does not send the request and returns the `... is not configured` message.
+The portal reads the addresses of external services from environment variables of the portal Deployment. The non-sensitive values come from the `portal-config` ConfigMap, which Helm renders from the `krci-portal.configEnv` values. The tokens come from the `portal-secret` Secret. If a variable is missing or empty, the portal does not send the request and shows the not-configured message of the feature, listed in the table above.
 
 The following table lists the variables and the features that depend on them:
 
@@ -53,6 +56,7 @@ The following table lists the variables and the features that depend on them:
 |----------|-----------|---------|
 | `SONAR_HOST_URL`, `SONAR_TOKEN` | ConfigMap, Secret | Code Quality tab, SAST pages |
 | `DEPENDENCY_TRACK_URL`, `DEPENDENCY_TRACK_API_KEY` | ConfigMap, Secret | Dependencies tab, SCA pages |
+| `DEFECTDOJO_URL`, `DEFECTDOJO_TOKEN` | ConfigMap, Secret | The [security findings](../../user-guide/security/security-findings.md) views |
 | `TEKTON_RESULTS_URL` | ConfigMap | Pipeline history, logs, and metrics |
 | `PROMETHEUS_URL` | ConfigMap | **Monitoring** tab |
 | `GITFUSION_URL` | ConfigMap | Repository and branch discovery through GitFusion |
@@ -66,12 +70,12 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
 ## Solution
 
-1. Find the variable in the message. For the **Monitoring** tab, it is `PROMETHEUS_URL`.
+1. Find the variable in the message. For the **Monitoring** tab, it is `PROMETHEUS_URL`. For `DefectDojo is not connected`, they are `DEFECTDOJO_URL` and `DEFECTDOJO_TOKEN`.
 
 2. For a variable from the ConfigMap, check its value:
 
     ```bash
-    kubectl -n <krci-namespace> get configmap portal-config -o yaml | grep -E "SONAR_HOST_URL|DEPENDENCY_TRACK_URL|TEKTON_RESULTS_URL|PROMETHEUS_URL|GITFUSION_URL|KRCI_AUDIT_URL"
+    kubectl -n <krci-namespace> get configmap portal-config -o yaml | grep -E "SONAR_HOST_URL|DEPENDENCY_TRACK_URL|DEFECTDOJO_URL|TEKTON_RESULTS_URL|PROMETHEUS_URL|GITFUSION_URL|KRCI_AUDIT_URL"
     ```
 
     If the value is empty or absent, set it in the Helm values and upgrade the release:
@@ -84,7 +88,7 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
     The portal Pod restarts by itself when the ConfigMap changes.
 
-3. For a variable from the Secret (`SONAR_TOKEN`, `DEPENDENCY_TRACK_API_KEY`), check that the Secret contains the key. The command prints only the key names:
+3. For a variable from the Secret (`SONAR_TOKEN`, `DEPENDENCY_TRACK_API_KEY`, `DEFECTDOJO_TOKEN`), check that the Secret contains the key. The command prints only the key names:
 
     ```bash
     kubectl -n <krci-namespace> get secret portal-secret -o jsonpath='{.data}' | jq 'keys'
@@ -123,5 +127,6 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
 * [Upgrade KubeRocketCI v3.13](../upgrade/upgrade-krci-3.13.md)
 * [Upgrade KubeRocketCI v3.14](../upgrade/upgrade-krci-3.14.md)
+* [Configure the KubeRocketCI Portal for DefectDojo](../devsecops/defectdojo.md#configure-the-kuberocketci-portal)
 * [SonarQube Upstream Failure](sonarqube-upstream-failure.md)
 * [Portal Login and Session Issues](portal-login-issues.md)

@@ -12,7 +12,7 @@ sidebar_label: "Runtime Security Findings"
 </head>
 
 :::info
-  This page applies to krci-security-operator 0.2.0 and later. Earlier versions use a different product layout and are not described here.
+  This page applies to krci-security-operator 0.2.0 and later. Earlier versions use a different product layout and are not described here. The `report-kind` tag and the `labelTags` setting need 0.4.0 or later. The KubeRocketCI Portal reads the runtime tests by the `report-kind` tag, so its runtime views need 0.4.0 or later too.
 :::
 
 KubeRocketCI pipelines scan source code and container images before deployment. The [KubeRocketCI Security Operator](https://github.com/KubeRocketCI/krci-security-operator) (`krci-security-operator`) adds the runtime view: it imports the [Trivy Operator](https://aquasecurity.github.io/trivy-operator/) reports of every namespace of a cluster into DefectDojo, so each finding shows the cluster, namespace, workload, container, and image where it runs.
@@ -26,7 +26,7 @@ flowchart LR
     O -->|namespace products| D
 ```
 
-The operator reads only Kubernetes and Trivy Operator objects: namespaces, workloads, reports, and its credentials Secret. It reads no KubeRocketCI resources or labels, so it works the same on a cluster without KubeRocketCI. In the cluster it only reads, apart from its leader-election Lease and its events; it writes findings only to DefectDojo.
+The operator reads only Kubernetes and Trivy Operator objects: namespaces, workloads, reports, and its credentials Secret. It reads no KubeRocketCI resources, and no KubeRocketCI labels unless they are listed in `labelTags`, so it works the same on a cluster without KubeRocketCI. In the cluster it only reads, apart from its leader-election Lease and its events; it writes findings only to DefectDojo.
 
 ## Prerequisites
 
@@ -132,12 +132,15 @@ The cluster name must be unique per DefectDojo:
   Choose the cluster name before the first installation and do not reuse it for another cluster. The name is part of every product name, so a renamed cluster writes into new products, and the products under the old name are no longer closed.
 :::
 
+On a cluster that runs KubeRocketCI Environments, set the cluster name to the `spec.clusterName` of their Stages: `in-cluster`, the default, on the cluster where KubeRocketCI runs, and the name of the cluster Secret of a [remote cluster](../../user-guide/add-cluster.md), for example `dev2-cluster` for a cluster added as `dev2` with a Bearer token. The KubeRocketCI Portal finds the runtime findings of an Environment by this name. It is not the `DEFAULT_CLUSTER_NAME` of the portal, which names the cluster in the portal URLs.
+
 ## Product Type
 
 The Product Type is a setting, `defectdojo.productType`, with the default `KubeRocketCI`. The CI tasks take it from the `DD_PRODUCT_TYPE_NAME` task parameter with the same default. The pipelines of the `pipelines-library` chart do not pass this parameter, so the codebase products are always under `KubeRocketCI`.
 
 - Use one value for every operator that writes to the same DefectDojo, so that all namespace products are in one group. Keep the default `KubeRocketCI` to have the namespace products next to the codebase products.
 - A reimport fails when the product already exists under another Product Type. If you change the value later, the existing namespace products stay under the old Product Type, and their reimports fail until you move the products.
+- The KubeRocketCI Portal reads the Product Type set in `DEFECTDOJO_PRODUCT_TYPE`, `KubeRocketCI` by default. Keep the operators on the same value, so that the portal finds their namespace products. The pipelines always write to `KubeRocketCI`, so another value hides the Code and Image findings in the portal.
 
 ## Tags
 
@@ -150,6 +153,8 @@ The operator writes tags in the `<key>:<value>` form. Each value is lowercase; s
 | `k8s-cluster` | `<cluster name>` |
 | `k8s-namespace` | `<namespace>` |
 
+A namespace product also carries a tag for each namespace label listed in `labelTags.namespace`. See [Label Tags](#label-tags).
+
 **Test tags**: every reimport sends the full tag list of the test, and DefectDojo replaces the tags of the test with it:
 
 | Tag | Value | Example |
@@ -160,6 +165,9 @@ The operator writes tags in the `<key>:<value>` form. Each value is lowercase; s
 | `k8s-container` | `<container>` | `k8s-container:istio-proxy` |
 | `oci-image` | `<registry>/<repository>` of the image, without tag and digest. Docker Hub images have no host and no `library/` prefix. Omitted when the report names no image | `oci-image:registry.example.com/pay/api`, `oci-image:redis` |
 | `app` | The component of the workload. Omitted when no source exists | `app:payments` |
+| `report-kind` | The report kind in lowercase: `vulnerabilityreport` or `exposedsecretreport` | `report-kind:exposedsecretreport` |
+
+A test also carries a tag for each workload label listed in `labelTags.workload`.
 
 The `app` tag comes from the top workload object. The first source present wins:
 
@@ -171,6 +179,22 @@ The `app` tag comes from the top workload object. The first source present wins:
 
 **Findings carry no operator tags.** DefectDojo adds the tags of an import to its findings and never removes them, so finding tags would keep old images and components. Filter findings by the tags of their test instead.
 
+### Label Tags
+
+From 0.4.0, the operator copies the labels listed in `labelTags` into tags. `labelTags.namespace` lists the keys of namespace labels that become product tags, and `labelTags.workload` lists the keys of workload labels that become test tags. Each tag is `<label key>:<label value>`, and a namespace or workload without the label gets no tag. Both lists are empty by default.
+
+KubeRocketCI labels the namespaces of its Environments with [`app.edp.epam.com/tenant=<platform namespace>`](../../developer-guide/annotations-and-labels.md). To give their namespace products the tag `app.edp.epam.com/tenant:<platform namespace>`, which the KubeRocketCI Portal uses to list them as managed on the [Security Overview](../../user-guide/security/container-scanning-overview.md) page, set `labelTags.namespace`:
+
+```yaml
+labelTags:
+  namespace:
+    - app.edp.epam.com/tenant
+```
+
+:::note
+  The tags of a test are part of the upload marker that the operator compares before each upload. The first pass after an upgrade to 0.4.0 uploads every runtime test once, because every test gets the `report-kind` tag. A change of `labelTags` uploads once every test whose tags change.
+:::
+
 ### Filter by Tags
 
 In the DefectDojo UI, filter the **Findings** list by **Test Tags**, or by **Test Tags (AND)** to require all tags, and the **Assets** list by **Tags**. In the API, use these filters:
@@ -178,7 +202,7 @@ In the DefectDojo UI, filter the **Findings** list by **Test Tags**, or by **Tes
 | To find | Endpoint | Filter |
 |---|---|---|
 | Namespace products of one cluster | `/api/v2/products/` | `tags=k8s-cluster:prod-eu` |
-| Runtime tests of one image in all clusters | `/api/v2/tests/` | `tags=oci-image:registry.example.com/shop/checkout` |
+| Runtime tests of one image in all clusters, and from edp-tekton 0.30.0 its CI image tests | `/api/v2/tests/` | `tags=oci-image:registry.example.com/shop/checkout` |
 | Findings of one cluster | `/api/v2/findings/` | `test__tags=k8s-cluster:prod-eu` |
 | Findings of one workload | `/api/v2/findings/` | `test__tags=k8s-workload:deployment.api` |
 | Findings of one workload in one namespace of one cluster | `/api/v2/findings/` | `test__tags__and=k8s-cluster:prod-eu,k8s-namespace:payments,k8s-workload:deployment.api` |
@@ -324,14 +348,27 @@ To change the token, update the Secret. The operator reads the Secret again with
     helm repo update
     ```
 
-3. Install the operator with the unique cluster name. Use chart version 0.2.0 or later:
+3. Install the operator with the unique cluster name. Use chart version 0.2.0 or later, and 0.4.0 or later for the `report-kind` tag and `labelTags`:
 
     ```bash
     helm install krci-security-operator epamedp/krci-security-operator \
-      --version 0.2.0 \
+      --version <chart-version> \
       --namespace krci-security \
       --set clusterName=<cluster-name>
     ```
+
+    On a cluster that runs KubeRocketCI Environments, set `clusterName` to the cluster name of the Environments (see [Cluster Name](#cluster-name)) and add `--set 'labelTags.namespace={app.edp.epam.com/tenant}'` (see [Label Tags](#label-tags)).
+
+    To upgrade an installed operator, run `helm upgrade` with the new version and the same values:
+
+    ```bash
+    helm upgrade krci-security-operator epamedp/krci-security-operator \
+      --version <chart-version> \
+      --namespace krci-security \
+      --reuse-values
+    ```
+
+    With the [Cluster Add-Ons](https://github.com/epam/edp-cluster-add-ons), the `krci-security-operator` add-on pins the chart version in its `Chart.yaml` and sets the values under `krci-security-operator:` in its `values.yaml`.
 
 4. Check that the operator pod is running. After the first pass, the namespace products `<cluster-name>/<namespace>` of the namespaces with Trivy Operator reports appear under the Product Type in DefectDojo, shown as **Assets** of the **Organization** in the UI.
 
@@ -347,6 +384,8 @@ Repeat these steps on every cluster with its own cluster name and the same `defe
 | `excludeNamespaces` | `[]` | Glob patterns of namespaces to skip. The findings of an excluded namespace are closed |
 | `reportKinds` | `VulnerabilityReport`, `ExposedSecretReport` | Trivy Operator report kinds to import |
 | `componentPrefixes` | `in-cluster-` | Prefixes removed from the Argo CD application name when the `app` tag is derived |
+| `labelTags.namespace` | `[]` | Keys of namespace labels copied into product tags |
+| `labelTags.workload` | `[]` | Keys of workload labels copied into test tags |
 | `resyncPeriod` | `30m` | Interval of the periodic check of every namespace. At least `1m` |
 | `concurrency` | `2` | Number of namespaces processed in parallel |
 

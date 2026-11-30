@@ -37,4 +37,4 @@ Choose a platform section below to open its overview and related documentation:
 
 ## Related Articles
 
-* [Security Overview (SCA, SAST, Container Scanning)](./security/sca-overview.md)
+* [Security Overview (SCA, SAST, Findings)](./security/sca-overview.md)

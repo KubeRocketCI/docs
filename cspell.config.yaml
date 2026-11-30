@@ -133,6 +133,7 @@ words:
   - EPMDEDP
   - eventlistener
   - eventlisteners
+  - exposedsecretreport
   - externalsecret
   - externalsecrets
   - extrasecrets
@@ -381,6 +382,7 @@ words:
   - Veracode
   - verion
   - vladyslavplishchenko
+  - vulnerabilityreport
   - VULNS
   - wafv
   - waynesun

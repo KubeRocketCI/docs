@@ -148,7 +148,7 @@ The **Object ID** can be found in the **Overview** section of the group in the M
       ```yaml title="clusters/core/addons/prometheus-operator/templates/external-secrets/externalsecret-keycloak-client-grafana-secret.yaml"
       {{- if .Values.eso.enabled }}
       {{- $secretName := .Values.eso.secretName }}
-      apiVersion: external-secrets.io/v1beta1
+      apiVersion: external-secrets.io/v1
       kind: ExternalSecret
       metadata:
         name: keycloak-client-grafana-secret

@@ -59,8 +59,8 @@ Product Type: KubeRocketCI
 │   │   ├─ Test: Semgrep JSON Report
 │   │   └─ Test: Gitleaks Scan
 │   └─ Engagement: image:registry.example.com/shop/checkout
-│       ├─ Test: Trivy Scan                                  version 2.4.1
-│       └─ Test: Anchore Grype                               version 2.4.1
+│       ├─ Test: Trivy Scan (main)                           version 2.4.1
+│       └─ Test: Anchore Grype (main)                        version 2.4.1
 │
 ├─ Product: in-cluster/krci-shop-dev                       ← krci-security-operator
 │   └─ Engagement: trivy-operator
@@ -86,7 +86,7 @@ Product Type: KubeRocketCI
 |---|---|---|
 | Product name | `<codebase>` | `<cluster name>/<namespace>` |
 | Engagements | `code-security-<branch>`, `image:<registry>/<repository>` | `trivy-operator` |
-| Tests | One per scanner: `Semgrep JSON Report`, `Gitleaks Scan`, `Trivy Scan`, `Anchore Grype` | One per report kind, stable workload, and container |
+| Tests | One per scanner and branch: `Semgrep JSON Report`, `Gitleaks Scan`, `Trivy Scan (<branch>)`, `Anchore Grype (<branch>)`. See [Data Hierarchy](./security-pipelines.md#data-hierarchy) | One per report kind, stable workload, and container |
 | Scan type of image tests | `Trivy Scan`, `Anchore Grype` | `Trivy Operator Scan` |
 | Answers | Which vulnerabilities does the built image have? | Which vulnerabilities run in this namespace now? |
 
@@ -239,7 +239,7 @@ To find where a scanned image runs:
 
 1. In the codebase product (an **Asset** in the DefectDojo UI), open the engagement `image:<registry>/<repository>` and copy the text after `image:`.
 2. Filter tests by the tag `oci-image:<registry>/<repository>`, for example with `/api/v2/tests/?tags=oci-image:registry.example.com/shop/checkout`.
-3. Compare the version of each runtime test with the version of the CI test to see which clusters and namespaces run the scanned tag.
+3. Compare the version of each runtime test with the versions of the CI tests of the image, one test per scanned branch, to see which clusters and namespaces run a scanned tag.
 
 To go the other way, read the `oci-image` tag of a runtime test and open the engagement `image:<value>` of the codebase product.
 

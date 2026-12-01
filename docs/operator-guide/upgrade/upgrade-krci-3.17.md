@@ -74,6 +74,14 @@ The first pass of the operator after the upgrade uploads every runtime test once
 
 The portal finds the **Code** and **Image** tests of a codebase by the tags that the security scan tasks of 3.17 add to each test. A test uploaded before the upgrade has no tags, so the portal shows `No scan data` for that level until the next security scan of the codebase. See [Security Scanning Pipelines](../devsecops/security-pipelines.md#data-hierarchy).
 
+The image scans of 3.17 keep one test per image, scanner, and branch, titled `<scan type> (<branch>)`. The `image-scan-remote` pipeline writes a test of its own, `Trivy Scan (remote image)`, and no longer updates the tests of the security scans. With DefectDojo earlier than 2.56.0, the first scan of a branch also closes the findings of the other branches of an image that its report does not have, until their next scan.
+
+The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, get no more scans, and their findings stay active in DefectDojo:
+
+- Delete them from the `image:` engagements of the codebase products after the upgrade. In DefectDojo 3.5.200, only a staff user can delete a test. The API request `GET /api/v2/tests/?title=Trivy%20Scan&prefetch=engagement`, and the same request for `Anchore%20Grype`, lists them with the names of their engagements.
+- With deduplication enabled in DefectDojo, delete them before the first security scan: otherwise the findings of the new tests are marked as duplicates of theirs, and the portal does not count duplicates.
+- The new tests do not keep the triage of the earlier tests, such as false positives, so triage their findings again.
+
 ## Step 5. (Informational) Breaking Changes and Deprecations
 
 - The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).

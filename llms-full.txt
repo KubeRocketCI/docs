@@ -9777,7 +9777,7 @@ Install DefectDojo on Kubernetes with Helm and integrate it into KubeRocketCI pi
 :::
 
 :::note
-  For details on how KubeRocketCI pipelines report findings to DefectDojo, including the data model, engagement naming, and scan types, refer to [Security Scanning Pipelines](./security-pipelines.md). For the runtime findings of the cluster workloads, refer to [Runtime Security Findings in DefectDojo](./runtime-security-findings.md).
+  For details on how KubeRocketCI pipelines report findings to DefectDojo, including the data model, engagement naming, and scan types, refer to [Security Scanning Pipelines](./security-pipelines.md). For the runtime findings of the cluster workloads, refer to [Runtime Security Findings in DefectDojo](./runtime-security-findings.md). To show the findings in the KubeRocketCI Portal, refer to [Configure the KubeRocketCI Portal](#configure-the-kuberocketci-portal).
 :::
 
 ## Prerequisites
@@ -10084,8 +10084,76 @@ Provision the secret using `KubeRocketCI portal`, `Manifest` or with the `extern
 
 After following the instructions provided, you should be able to integrate your DefectDojo with the KubeRocketCI using one of the available scenarios.
 
+## Configure the KubeRocketCI Portal
+
+The KubeRocketCI Portal reads DefectDojo to show the security findings of projects, Deployments, Environments, and the platform. For these views, refer to [Security Findings](../../user-guide/security/security-findings.md). The portal uses its own DefectDojo user and is tested with DefectDojo 3.5.200.
+
+Each DefectDojo user of the platform has one purpose:
+
+| User | Purpose | Token location |
+|---|---|---|
+| CI user, for example `ci-user` | Uploads the results of the security scan pipelines | The `ci-defectdojo` Secret |
+| Operator user, one per cluster | Uploads the runtime findings of krci-security-operator | The `defectdojo.secretName` Secret of the operator. See [DefectDojo API Token](./runtime-security-findings.md#defectdojo-api-token) |
+| Portal user, one per KubeRocketCI installation | Reads the findings for the portal | The `DEFECTDOJO_TOKEN` key of the `portal-secret` Secret |
+
+:::warning
+  Every user signed in to the portal sees all findings of the Product Type that the portal reads, in every namespace and codebase, whatever their Kubernetes access. Decide who gets portal access with this in mind.
+:::
+
+To connect the portal to DefectDojo, follow the steps below:
+
+1. Create the portal user. Log in to the DefectDojo UI as a superuser, such as `admin`, go to **Users**, click **New User**, and create the user, for example `krci-portal`, with a password. Leave **Staff status** and **Superuser status** cleared.
+
+2. Give the user access to one Organization. Open **Organizations** and the Organization that the platform writes to, `KubeRocketCI` by default. If it does not exist yet, create it with **Add Organization** before the first pipeline run or import: DefectDojo does not add the portal user to an Organization that an import creates. In the **Authorized Users** panel, click **Add Users** and add the portal user. Do not add the user to any other Organization.
+
+    The user gets access to the products of this Organization, including the products created later, and to nothing else.
+
+    :::note
+      Open-source DefectDojo has no read-only role. An authorized user of an Organization can also add, edit, and import findings in its products. The portal sends only read requests, but protect its token as the token of the CI user.
+    :::
+
+3. Get the token of the portal user. Log in to the DefectDojo UI as this user, open the user menu, select **API v2 Key**, and copy the API key.
+
+4. Add the token to the `portal-secret` Secret as `DEFECTDOJO_TOKEN`:
+
+    * If the Secret is created manually, add the key to it:
+
+        ```bash
+        kubectl -n <krci-namespace> patch secret portal-secret --type merge \
+          -p '{"stringData":{"DEFECTDOJO_TOKEN":"<api-key>"}}'
+        ```
+
+    * If the External Secrets Operator creates the Secret, add `DEFECTDOJO_TOKEN` as a top-level property of the portal `eso.secretPath`, next to `SERVER_SECRET`. Do not put it inside the `ci-defectdojo` property: the `ExternalSecret` copies each top-level property into a key of `portal-secret`, at its next refresh. To apply the key at once, force-sync the `ExternalSecret` as in [Feature Is Not Configured](../troubleshooting/feature-not-configured.md#solution), check that `portal-secret` holds `DEFECTDOJO_TOKEN`, and restart the portal.
+
+    For the other keys of the Secret, see [Create the portal-secret Kubernetes Secret](../upgrade/upgrade-krci-3.13.md#62-create-the-portal-secret-kubernetes-secret).
+
+5. Set the DefectDojo address in the `krci-portal` values of `edp-install` and upgrade the release:
+
+    ```yaml
+    krci-portal:
+      configEnv:
+        DEFECTDOJO_URL: http://defectdojo-django.defectdojo
+        # Browser-facing URL of the links to DefectDojo; needed when DEFECTDOJO_URL is an in-cluster address
+        DEFECTDOJO_WEB_URL: https://defectdojo.example.com
+    ```
+
+    * `DEFECTDOJO_URL` is the address that the portal server calls. An in-cluster Service address, such as `http://defectdojo-django.defectdojo`, must be listed in `alternativeHosts` of the DefectDojo values, as in the sample of [Install DefectDojo with the Helm Chart](#install-defectdojo-with-the-helm-chart). Otherwise, DefectDojo rejects the requests, and the portal reports it as unreachable.
+    * `DEFECTDOJO_WEB_URL` is the address that the browser uses. The portal builds its links to DefectDojo from it, or from `DEFECTDOJO_URL` when it is not set, so set it with an in-cluster `DEFECTDOJO_URL`.
+    * `DEFECTDOJO_PRODUCT_TYPE` is the Product Type, shown as an Organization in the UI, that the portal reads. Keep the default `KubeRocketCI`. See [Product Type](./runtime-security-findings.md#product-type).
+
+    The upgrade restarts the portal when `configEnv` changes. After a change of the Secret alone, restart the portal.
+
+6. Open **Security** > **Findings** > **Overview** in the portal: the level cards show the findings of the platform. If the page shows `DefectDojo is not connected` or `DefectDojo is unreachable`, see [Feature Is Not Configured](../troubleshooting/feature-not-configured.md) and the [states of the views](../../user-guide/security/security-findings.md#states). If every level shows `No scan data` although scans ran, check that the portal user is an authorized user of the Organization (step 2) and that `DEFECTDOJO_PRODUCT_TYPE` names it (step 5).
+
+For the **Runtime** findings, install krci-security-operator 0.4.0 or later on every cluster that runs Environments, with the cluster name that the Environments use and `labelTags.namespace` set to `app.edp.epam.com/tenant`. The portal reads the runtime tests by the `report-kind` tag that 0.4.0 writes. See [Cluster Name](./runtime-security-findings.md#cluster-name) and [Label Tags](./runtime-security-findings.md#label-tags).
+
+:::warning
+  Use one DefectDojo per KubeRocketCI installation. Installations that share one write into the same `<codebase>` product when their codebases have one name. Installations on two clusters also write into the same `in-cluster/<namespace>` products, because each names its own cluster `in-cluster`. Their findings mix.
+:::
+
 ## Related Articles
 
+* [Security Findings](../../user-guide/security/security-findings.md)
 * [Runtime Security Findings in DefectDojo](./runtime-security-findings.md)
 * [Install External Secrets Operator](../secrets-management/install-external-secrets-operator.md)
 * [External Secrets Operator Integration](../secrets-management/external-secrets-operator-integration.md)
@@ -10282,6 +10350,10 @@ The following tools are built into KubeRocketCI Tekton pipelines and run automat
 
 The pipelines scan images before deployment. To track the vulnerabilities and exposed secrets of the workloads that run in your clusters, install [Trivy Operator](https://aquasecurity.github.io/trivy-operator/) and the KubeRocketCI Security Operator on each cluster. The operator imports the Trivy Operator reports of every namespace into DefectDojo as namespace products, next to the codebase products of the pipelines. For the layout, filters, and close rules, refer to the [Runtime Security Findings in DefectDojo](./runtime-security-findings.md) page.
 
+## Security Findings in the Portal
+
+The KubeRocketCI Portal shows the DefectDojo findings of both producers for projects, Deployments, Environments, and the platform. To connect it, refer to [Configure the KubeRocketCI Portal](./defectdojo.md#configure-the-kuberocketci-portal). For the views, refer to [Security Findings](../../user-guide/security/security-findings.md).
+
 ## Required Integrations
 
 To enable the full security scanning stack, provision the following integration secrets. In the Security-Scan pipeline, `ci-defectdojo` and `ci-dependency-track` are optional — if one is missing, the corresponding upload is skipped gracefully, allowing incremental tool adoption. The SonarQube tasks of the Build and Review pipelines require `ci-sonarqube`, and the Image-Scan-Remote pipeline requires `ci-defectdojo`.
@@ -10385,7 +10457,7 @@ Beyond the tools integrated into default pipelines, KubeRocketCI supports the in
 </head>
 
 :::info
-  This page applies to krci-security-operator 0.2.0 and later. Earlier versions use a different product layout and are not described here.
+  This page applies to krci-security-operator 0.2.0 and later. Earlier versions use a different product layout and are not described here. The `report-kind` tag and the `labelTags` setting need 0.4.0 or later. The KubeRocketCI Portal reads the runtime tests by the `report-kind` tag, so its runtime views need 0.4.0 or later too.
 :::
 
 KubeRocketCI pipelines scan source code and container images before deployment. The [KubeRocketCI Security Operator](https://github.com/KubeRocketCI/krci-security-operator) (`krci-security-operator`) adds the runtime view: it imports the [Trivy Operator](https://aquasecurity.github.io/trivy-operator/) reports of every namespace of a cluster into DefectDojo, so each finding shows the cluster, namespace, workload, container, and image where it runs.
@@ -10399,7 +10471,7 @@ flowchart LR
     O -->|namespace products| D
 ```
 
-The operator reads only Kubernetes and Trivy Operator objects: namespaces, workloads, reports, and its credentials Secret. It reads no KubeRocketCI resources or labels, so it works the same on a cluster without KubeRocketCI. In the cluster it only reads, apart from its leader-election Lease and its events; it writes findings only to DefectDojo.
+The operator reads only Kubernetes and Trivy Operator objects: namespaces, workloads, reports, and its credentials Secret. It reads no KubeRocketCI resources, and no KubeRocketCI labels unless they are listed in `labelTags`, so it works the same on a cluster without KubeRocketCI. In the cluster it only reads, apart from its leader-election Lease and its events; it writes findings only to DefectDojo.
 
 ## Prerequisites
 
@@ -10505,12 +10577,15 @@ The cluster name must be unique per DefectDojo:
   Choose the cluster name before the first installation and do not reuse it for another cluster. The name is part of every product name, so a renamed cluster writes into new products, and the products under the old name are no longer closed.
 :::
 
+On a cluster that runs KubeRocketCI Environments, set the cluster name to the `spec.clusterName` of their Stages: `in-cluster`, the default, on the cluster where KubeRocketCI runs, and the name of the cluster Secret of a [remote cluster](../../user-guide/add-cluster.md), for example `dev2-cluster` for a cluster added as `dev2` with a Bearer token. The KubeRocketCI Portal finds the runtime findings of an Environment by this name. It is not the `DEFAULT_CLUSTER_NAME` of the portal, which names the cluster in the portal URLs.
+
 ## Product Type
 
 The Product Type is a setting, `defectdojo.productType`, with the default `KubeRocketCI`. The CI tasks take it from the `DD_PRODUCT_TYPE_NAME` task parameter with the same default. The pipelines of the `pipelines-library` chart do not pass this parameter, so the codebase products are always under `KubeRocketCI`.
 
 - Use one value for every operator that writes to the same DefectDojo, so that all namespace products are in one group. Keep the default `KubeRocketCI` to have the namespace products next to the codebase products.
 - A reimport fails when the product already exists under another Product Type. If you change the value later, the existing namespace products stay under the old Product Type, and their reimports fail until you move the products.
+- The KubeRocketCI Portal reads the Product Type set in `DEFECTDOJO_PRODUCT_TYPE`, `KubeRocketCI` by default. Keep the operators on the same value, so that the portal finds their namespace products. The pipelines always write to `KubeRocketCI`, so another value hides the Code and Image findings in the portal.
 
 ## Tags
 
@@ -10523,6 +10598,8 @@ The operator writes tags in the `<key>:<value>` form. Each value is lowercase; s
 | `k8s-cluster` | `<cluster name>` |
 | `k8s-namespace` | `<namespace>` |
 
+A namespace product also carries a tag for each namespace label listed in `labelTags.namespace`. See [Label Tags](#label-tags).
+
 **Test tags**: every reimport sends the full tag list of the test, and DefectDojo replaces the tags of the test with it:
 
 | Tag | Value | Example |
@@ -10533,6 +10610,9 @@ The operator writes tags in the `<key>:<value>` form. Each value is lowercase; s
 | `k8s-container` | `<container>` | `k8s-container:istio-proxy` |
 | `oci-image` | `<registry>/<repository>` of the image, without tag and digest. Docker Hub images have no host and no `library/` prefix. Omitted when the report names no image | `oci-image:registry.example.com/pay/api`, `oci-image:redis` |
 | `app` | The component of the workload. Omitted when no source exists | `app:payments` |
+| `report-kind` | The report kind in lowercase: `vulnerabilityreport` or `exposedsecretreport` | `report-kind:exposedsecretreport` |
+
+A test also carries a tag for each workload label listed in `labelTags.workload`.
 
 The `app` tag comes from the top workload object. The first source present wins:
 
@@ -10544,6 +10624,22 @@ The `app` tag comes from the top workload object. The first source present wins:
 
 **Findings carry no operator tags.** DefectDojo adds the tags of an import to its findings and never removes them, so finding tags would keep old images and components. Filter findings by the tags of their test instead.
 
+### Label Tags
+
+From 0.4.0, the operator copies the labels listed in `labelTags` into tags. `labelTags.namespace` lists the keys of namespace labels that become product tags, and `labelTags.workload` lists the keys of workload labels that become test tags. Each tag is `<label key>:<label value>`, and a namespace or workload without the label gets no tag. Both lists are empty by default.
+
+KubeRocketCI labels the namespaces of its Environments with [`app.edp.epam.com/tenant=<platform namespace>`](../../developer-guide/annotations-and-labels.md). To give their namespace products the tag `app.edp.epam.com/tenant:<platform namespace>`, which the KubeRocketCI Portal uses to list them as managed on the [Security Overview](../../user-guide/security/container-scanning-overview.md) page, set `labelTags.namespace`:
+
+```yaml
+labelTags:
+  namespace:
+    - app.edp.epam.com/tenant
+```
+
+:::note
+  The tags of a test are part of the upload marker that the operator compares before each upload. The first pass after an upgrade to 0.4.0 uploads every runtime test once, because every test gets the `report-kind` tag. A change of `labelTags` uploads once every test whose tags change.
+:::
+
 ### Filter by Tags
 
 In the DefectDojo UI, filter the **Findings** list by **Test Tags**, or by **Test Tags (AND)** to require all tags, and the **Assets** list by **Tags**. In the API, use these filters:
@@ -10551,7 +10647,7 @@ In the DefectDojo UI, filter the **Findings** list by **Test Tags**, or by **Tes
 | To find | Endpoint | Filter |
 |---|---|---|
 | Namespace products of one cluster | `/api/v2/products/` | `tags=k8s-cluster:prod-eu` |
-| Runtime tests of one image in all clusters | `/api/v2/tests/` | `tags=oci-image:registry.example.com/shop/checkout` |
+| Runtime tests of one image in all clusters, and from edp-tekton 0.30.0 its CI image tests | `/api/v2/tests/` | `tags=oci-image:registry.example.com/shop/checkout` |
 | Findings of one cluster | `/api/v2/findings/` | `test__tags=k8s-cluster:prod-eu` |
 | Findings of one workload | `/api/v2/findings/` | `test__tags=k8s-workload:deployment.api` |
 | Findings of one workload in one namespace of one cluster | `/api/v2/findings/` | `test__tags__and=k8s-cluster:prod-eu,k8s-namespace:payments,k8s-workload:deployment.api` |
@@ -10697,14 +10793,27 @@ To change the token, update the Secret. The operator reads the Secret again with
     helm repo update
     ```
 
-3. Install the operator with the unique cluster name. Use chart version 0.2.0 or later:
+3. Install the operator with the unique cluster name. Use chart version 0.2.0 or later, and 0.4.0 or later for the `report-kind` tag and `labelTags`:
 
     ```bash
     helm install krci-security-operator epamedp/krci-security-operator \
-      --version 0.2.0 \
+      --version <chart-version> \
       --namespace krci-security \
       --set clusterName=<cluster-name>
     ```
+
+    On a cluster that runs KubeRocketCI Environments, set `clusterName` to the cluster name of the Environments (see [Cluster Name](#cluster-name)) and add `--set 'labelTags.namespace={app.edp.epam.com/tenant}'` (see [Label Tags](#label-tags)).
+
+    To upgrade an installed operator, run `helm upgrade` with the new version and the same values:
+
+    ```bash
+    helm upgrade krci-security-operator epamedp/krci-security-operator \
+      --version <chart-version> \
+      --namespace krci-security \
+      --reuse-values
+    ```
+
+    With the [Cluster Add-Ons](https://github.com/epam/edp-cluster-add-ons), the `krci-security-operator` add-on pins the chart version in its `Chart.yaml` and sets the values under `krci-security-operator:` in its `values.yaml`.
 
 4. Check that the operator pod is running. After the first pass, the namespace products `<cluster-name>/<namespace>` of the namespaces with Trivy Operator reports appear under the Product Type in DefectDojo, shown as **Assets** of the **Organization** in the UI.
 
@@ -10720,6 +10829,8 @@ Repeat these steps on every cluster with its own cluster name and the same `defe
 | `excludeNamespaces` | `[]` | Glob patterns of namespaces to skip. The findings of an excluded namespace are closed |
 | `reportKinds` | `VulnerabilityReport`, `ExposedSecretReport` | Trivy Operator report kinds to import |
 | `componentPrefixes` | `in-cluster-` | Prefixes removed from the Argo CD application name when the `app` tag is derived |
+| `labelTags.namespace` | `[]` | Keys of namespace labels copied into product tags |
+| `labelTags.workload` | `[]` | Keys of workload labels copied into test tags |
 | `resyncPeriod` | `30m` | Interval of the periodic check of every namespace. At least `1m` |
 | `concurrency` | `2` | Number of namespaces processed in parallel |
 
@@ -11032,6 +11143,16 @@ Product Type: "KubeRocketCI"
 
 The image tests store the image tag as the test `version`, or `sha256:` and the first 12 characters of the digest when the reference has a digest and no tag. In the security-scan pipelines, the code security tests and the image tests store the `git-source-revision` of the run as the test branch (`branch_tag`). The code security tests have no version, because the pipelines do not pass `DD_VERSION`.
 
+From edp-tekton 0.30.0, the `security`, `image-scan-chart`, and `image-scan-remote` tasks tag every test that they upload, in lowercase:
+
+| Tag | Value | Tests |
+|---|---|---|
+| `app.edp.epam.com/codebase` | The codebase name | All |
+| `app.edp.epam.com/tenant` | The namespace of the pipeline run, that is, the platform namespace | All |
+| `oci-image` | The normalized image name. See [Image Name Normalization](#image-name-normalization) | Image tests |
+
+The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. Its views of a codebase, such as the **Security Findings** tab of a project, also need the test branch to be a branch of the codebase, so a test that only `image-scan-remote` uploaded appears on the **Vulnerabilities** page of the portal only. A test uploaded by an earlier version has no tags, so the portal finds it after the next scan into it.
+
 ### Engagement Naming Strategy
 
 | Scan Source | Engagement Name | Rationale |
@@ -11100,6 +11221,8 @@ Parameters sent only when they have a value:
 | `version` | The `DD_VERSION` task parameter. The pipelines do not pass it | `security`, `image-scan` |
 | `branch_tag` | The `CODEBASE_BRANCH` task parameter: the `git-source-revision` of the security-scan pipeline run | `security`, `image-scan-chart` |
 | `branch_tag` | The `DD_BRANCH_TAG` task parameter | `image-scan` |
+| `tags` | `app.edp.epam.com/codebase:<codebase>`, `app.edp.epam.com/tenant:<namespace>`, and `oci-image:<image name>` on image tests. From edp-tekton 0.30.0 | `security`, `image-scan-chart`, `image-scan-remote` |
+| `commit_hash` | The `COMMIT_HASH` task parameter, when the run passes it. From edp-tekton 0.30.0 | `security`, `image-scan-chart`, `image-scan-remote` |
 
 The `image-scan-remote` task sends no `branch_tag`. A response other than `2xx` fails the task.
 
@@ -20613,12 +20736,15 @@ A page of the KubeRocketCI portal shows one of the following messages instead of
 
   ![DepTrack](../../assets/operator-guide/troubleshooting/variable-not-configured-dt.png "DepTrack")
 
+  ![DefectDojo is not connected](../../assets/operator-guide/troubleshooting/variable-not-configured-dd.png "DefectDojo is not connected")
+
   ![Prometheus (PipelineRun)](../../assets/operator-guide/troubleshooting/metrics-not-configured.png "Prometheus (PipelineRun)")
 
 | Where | Message |
 |-------|---------|
 | The **Code Quality** tab of a project | `Failed to load SonarQube data` with the description `SONAR_HOST_URL environment variable is not configured` or `SONAR_TOKEN environment variable is not configured` |
 | The **Dependencies** tab of a project | `Failed to load DependencyTrack data` with the description `DEPENDENCY_TRACK_URL environment variable is not configured` or `DEPENDENCY_TRACK_API_KEY environment variable is not configured` |
+| The [security findings](../../user-guide/security/security-findings.md) views | `DefectDojo is not connected` with the description `The portal has no DefectDojo connection. Set the DefectDojo URL in the portal chart values and the token in the portal secret.` |
 | The **Pipeline Metrics** page | `Failed to load metrics` with the description `TEKTON_RESULTS_URL environment variable is not configured` |
 | The **Monitoring** tab of a PipelineRun or a stage | `Metrics are not configured. Set PROMETHEUS_URL on the server.` |
 | The whole portal, instead of any page | `Configuration Error` and `Failed to load server configuration. Please check your deployment environment variables.` |
@@ -20633,7 +20759,7 @@ When the upstream service sends a request identifier, the block also shows `Requ
 
 ## Cause
 
-The portal reads the addresses of external services from environment variables of the portal Deployment. The non-sensitive values come from the `portal-config` ConfigMap, which Helm renders from the `krci-portal.configEnv` values. The tokens come from the `portal-secret` Secret. If a variable is missing or empty, the portal does not send the request and returns the `... is not configured` message.
+The portal reads the addresses of external services from environment variables of the portal Deployment. The non-sensitive values come from the `portal-config` ConfigMap, which Helm renders from the `krci-portal.configEnv` values. The tokens come from the `portal-secret` Secret. If a variable is missing or empty, the portal does not send the request and shows the not-configured message of the feature, listed in the table above.
 
 The following table lists the variables and the features that depend on them:
 
@@ -20641,6 +20767,7 @@ The following table lists the variables and the features that depend on them:
 |----------|-----------|---------|
 | `SONAR_HOST_URL`, `SONAR_TOKEN` | ConfigMap, Secret | Code Quality tab, SAST pages |
 | `DEPENDENCY_TRACK_URL`, `DEPENDENCY_TRACK_API_KEY` | ConfigMap, Secret | Dependencies tab, SCA pages |
+| `DEFECTDOJO_URL`, `DEFECTDOJO_TOKEN` | ConfigMap, Secret | The [security findings](../../user-guide/security/security-findings.md) views |
 | `TEKTON_RESULTS_URL` | ConfigMap | Pipeline history, logs, and metrics |
 | `PROMETHEUS_URL` | ConfigMap | **Monitoring** tab |
 | `GITFUSION_URL` | ConfigMap | Repository and branch discovery through GitFusion |
@@ -20654,12 +20781,12 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
 ## Solution
 
-1. Find the variable in the message. For the **Monitoring** tab, it is `PROMETHEUS_URL`.
+1. Find the variable in the message. For the **Monitoring** tab, it is `PROMETHEUS_URL`. For `DefectDojo is not connected`, they are `DEFECTDOJO_URL` and `DEFECTDOJO_TOKEN`.
 
 2. For a variable from the ConfigMap, check its value:
 
     ```bash
-    kubectl -n <krci-namespace> get configmap portal-config -o yaml | grep -E "SONAR_HOST_URL|DEPENDENCY_TRACK_URL|TEKTON_RESULTS_URL|PROMETHEUS_URL|GITFUSION_URL|KRCI_AUDIT_URL"
+    kubectl -n <krci-namespace> get configmap portal-config -o yaml | grep -E "SONAR_HOST_URL|DEPENDENCY_TRACK_URL|DEFECTDOJO_URL|TEKTON_RESULTS_URL|PROMETHEUS_URL|GITFUSION_URL|KRCI_AUDIT_URL"
     ```
 
     If the value is empty or absent, set it in the Helm values and upgrade the release:
@@ -20672,7 +20799,7 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
     The portal Pod restarts by itself when the ConfigMap changes.
 
-3. For a variable from the Secret (`SONAR_TOKEN`, `DEPENDENCY_TRACK_API_KEY`), check that the Secret contains the key. The command prints only the key names:
+3. For a variable from the Secret (`SONAR_TOKEN`, `DEPENDENCY_TRACK_API_KEY`, `DEFECTDOJO_TOKEN`), check that the Secret contains the key. The command prints only the key names:
 
     ```bash
     kubectl -n <krci-namespace> get secret portal-secret -o jsonpath='{.data}' | jq 'keys'
@@ -20711,6 +20838,7 @@ The default Helm values contain sample addresses, for example, `https://sonar.ex
 
 * [Upgrade KubeRocketCI v3.13](../upgrade/upgrade-krci-3.13.md)
 * [Upgrade KubeRocketCI v3.14](../upgrade/upgrade-krci-3.14.md)
+* [Configure the KubeRocketCI Portal for DefectDojo](../devsecops/defectdojo.md#configure-the-kuberocketci-portal)
 * [SonarQube Upstream Failure](sonarqube-upstream-failure.md)
 * [Portal Login and Session Issues](portal-login-issues.md)
 
@@ -27609,6 +27737,166 @@ Then verify in the browser and cluster:
 
 ---
 
+## Upgrade KubeRocketCI v3.16 to 3.17
+
+<!-- markdownlint-disable MD025 -->
+<!--
+Adding a 3.17 change to this guide:
+- Add a `## Step N. (Classification) Title` step. Order steps by urgency: breaking changes first, after Step 1.
+- Renumber steps contiguously. Step 1 stays Verify Prerequisites; the last three stay Breaking Changes and Deprecations, Upgrade, Post-Upgrade Verification.
+- Update every `#step-N-...` anchor and every plain "Step N" mention after renumbering.
+- Breaking change: add a bullet to Breaking Changes and Deprecations, with a link to its step.
+- Required step: add an item to Post-Upgrade Verification, with a link to its step.
+- Keep the front matter `description` within 160 characters: name a new topic only if it outranks one already listed.
+- Run `npm run build` and check the log: broken anchors are reported as warnings, not errors.
+- Link to this guide from other pages by page URL, not by step anchor.
+-->
+
+# Upgrade KubeRocketCI v3.16 to 3.17
+
+<head>
+  <link rel="canonical" href="https://docs.kuberocketci.io/docs/operator-guide/upgrade/upgrade-krci-3.17" />
+</head>
+
+:::important
+Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-5-informational-breaking-changes-and-deprecations) summary before upgrading.
+:::
+
+`<namespace>` is the platform namespace (`krci` in the installation guides). The values of Step 2 are `edp-install` values; with [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons), nest them under `edp-install:` in `clusters/core/addons/kuberocketci/values.yaml`.
+
+<!-- Release-time: add the platform dependency note once the 3.17 requirements are confirmed. -->
+
+## Step 1. (Required) Verify Prerequisites
+
+Confirm the platform is currently on a **3.16.x** release before upgrading. The `CHART` column shows the installed `edp-install` version:
+
+```bash title="Check the installed chart version"
+helm list -n <namespace>
+```
+
+<!-- Release-time: verify cluster and dependency versions against the 3.17 requirements. -->
+
+## Step 2. (Required) Connect the Portal to DefectDojo (edp-install)
+
+In 3.17, the security pages of the portal read DefectDojo instead of the Trivy Operator custom resources: the **Container Scanning** group of the **Security** section becomes **Findings**, and projects, Deployments, and Environments show their findings. For these views, see [Security Findings](../../user-guide/security/security-findings.md).
+
+:::important
+After the upgrade, a cluster with Trivy Operator and without DefectDojo loses the **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets**: the **Findings** pages that replace them, **Overview**, **Vulnerabilities**, and **Exposed Secrets**, show `DefectDojo is not connected`. The detail pages of one vulnerability report and of one exposed secret report are removed. The **Namespace Security** and **Cluster Security** pages keep reading Trivy Operator.
+:::
+
+To keep the findings in the portal, connect it to DefectDojo with its own DefectDojo user, and set `DEFECTDOJO_URL` and `DEFECTDOJO_TOKEN`, as described in [Configure the KubeRocketCI Portal](../devsecops/defectdojo.md#configure-the-kuberocketci-portal).
+
+:::warning
+Every user signed in to the portal sees all findings of the Product Type, in every namespace and codebase. The Trivy pages showed a namespace only to a user whose Kubernetes access listed its reports. Decide who gets portal access before the upgrade.
+:::
+
+## Step 3. (Required) Install or Upgrade krci-security-operator
+
+The **Runtime** findings come from krci-security-operator, which imports the Trivy Operator reports of every namespace into DefectDojo. The portal reads the runtime tests by the report kind that chart 0.4.0 adds to each test, so with an earlier chart its Runtime views stay empty. Install or upgrade the operator to chart 0.4.0 or later on every cluster that runs Environments, as described in [Runtime Security Findings in DefectDojo](../devsecops/runtime-security-findings.md#install-and-configure), with these values:
+
+- `clusterName`: the cluster name of the Environments, `in-cluster` on the cluster where KubeRocketCI runs. See [Cluster Name](../devsecops/runtime-security-findings.md#cluster-name). An operator installed under another name, for example `core`, then writes into new products: the `<old name>/<namespace>` products keep their active findings and are never closed, so delete them in DefectDojo.
+- `labelTags.namespace`: `app.edp.epam.com/tenant`, so that the namespace products of the installation carry its tenant tag. See [Label Tags](../devsecops/runtime-security-findings.md#label-tags).
+
+With edp-cluster-add-ons, the `krci-security-operator` add-on pins the chart version in `clusters/core/addons/krci-security-operator/Chart.yaml` and takes these values under `krci-security-operator:` in its `values.yaml`.
+
+The first pass of the operator after the upgrade uploads every runtime test once.
+
+## Step 4. (Informational) Code and Image Findings of Earlier Scans (edp-tekton)
+
+<!-- Release-time: confirm that edp-install pins edp-tekton 0.30.0 or later and krci-portal 0.11.0 or later at v3.17.0. -->
+
+The portal finds the **Code** and **Image** tests of a codebase by the tags that the security scan tasks of 3.17 add to each test. A test uploaded before the upgrade has no tags, so the portal shows `No scan data` for that level until the next security scan of the codebase. See [Security Scanning Pipelines](../devsecops/security-pipelines.md#data-hierarchy).
+
+## Step 5. (Informational) Breaking Changes and Deprecations
+
+- The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).
+- Every signed-in user of the portal sees all findings of the Product Type — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install).
+
+## Step 6. Upgrade
+
+<!-- Release-time: confirm the 3.17.0 chart version against edp-install Chart.yaml at the v3.17.0 tag. -->
+
+<Tabs
+  defaultValue="addons"
+  values={[
+    {label: 'edp-cluster-add-ons (recommended)', value: 'addons'},
+    {label: 'Helm', value: 'helm'}
+  ]}>
+
+  <TabItem value="addons">
+
+  The recommended approach is to manage the upgrade through [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons) via ArgoCD. Update the chart version and values in your add-ons repository, then let ArgoCD apply the changes.
+
+  **1.** In your `edp-cluster-add-ons` repository, update the chart version in `clusters/core/addons/kuberocketci/Chart.yaml`:
+
+  ```yaml title="clusters/core/addons/kuberocketci/Chart.yaml"
+  apiVersion: v2
+  name: edp-install
+  version: 3.17.0
+  appVersion: 3.17.0
+  dependencies:
+    - name: edp-install
+      version: 3.17.0
+      repository: https://epam.github.io/edp-helm-charts/stable
+  ```
+
+  **2.** Make the values changes from Step 2 in `clusters/core/addons/kuberocketci/values.yaml`, under `edp-install:`.
+
+  **3.** Commit and push the changes. ArgoCD will detect the diff and sync automatically, or trigger a manual sync from the ArgoCD UI.
+
+  </TabItem>
+
+  <TabItem value="helm">
+
+  For environments managed directly with Helm:
+
+  ```bash title="Run the Helm upgrade"
+  # Update the Helm repository
+  helm repo update
+
+  # Confirm the target chart version is available
+  helm search repo epamedp/edp-install --versions | grep 3.17.0
+
+  # Preview changes against your values
+  helm diff upgrade <release-name> epamedp/edp-install \
+    --version 3.17.0 \
+    -f values.yaml \
+    -n <namespace>
+
+  # Run the upgrade
+  helm upgrade --install <release-name> epamedp/edp-install \
+    --version 3.17.0 \
+    -f values.yaml \
+    -n <namespace> \
+    --timeout 10m \
+    --wait
+  ```
+
+  </TabItem>
+</Tabs>
+
+Allow 3-5 minutes for all pods to reach the Running state.
+
+## Step 7. Post-Upgrade Verification
+
+```bash title="Verify pods and component versions"
+# All pods should return to Running
+kubectl get pods -n <namespace>
+
+# Confirm the platform components are on their 3.17 image tags
+kubectl get deployment -n <namespace> \
+  -o custom-columns=NAME:.metadata.name,IMAGE:'.spec.template.spec.containers[0].image'
+```
+
+Then verify in the browser and cluster:
+
+- [ ] Portal loads at `https://<PORTAL_URL>` and authentication completes
+- [ ] **Security** > **Findings** > **Overview** shows the level cards, not `DefectDojo is not connected` (see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install))
+- [ ] The **Runtime security** card on the **Overview** tab of an Environment shows its findings, not `No scan data` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
+- [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
+
+---
+
 ## Create Application
 
 <!-- markdownlint-disable MD025 -->
@@ -34193,7 +34481,7 @@ Choose a platform section below to open its overview and related documentation:
 
 ## Related Articles
 
-* [Security Overview (SCA, SAST, Container Scanning)](./security/sca-overview.md)
+* [Security Overview (SCA, SAST, Findings)](./security/sca-overview.md)
 
 ---
 
@@ -34691,6 +34979,7 @@ To view deployment details, click the deployment name in the deployments list. O
 * **Actions** - allows to edit some parameters of the deployment or delete it;
 * **+ Create environment** - displays the **Create new environment** menu;
 * **Environment name (clickable)** - opens the Environment details page;
+* **Security findings** - shows the active runtime findings of the Environment on its card and opens its **Overview** tab. For details, see [Security Findings](./security/security-findings.md#deployment-environments-tab);
 * **Environment status** - displays the status of the created Environment;
 * **Application name (clickable)** - opens the details of the application that is deployed within the stage;
 * **Application deployment status** - displays the deployed application;
@@ -34757,9 +35046,9 @@ To view the environment data for the existing environment, follow the steps belo
 
 2. Click the environment name. The following blocks will be displayed:
 
-    a. **Overview** - general information and configuration of current environment.
+    a. **Overview** - general information and configuration of current environment. The **Runtime security** card shows the security findings of the Environment namespace. For details, see [Security Findings](./security/security-findings.md#environment-applications-and-overview-tabs).
 
-    b. **Applications** - displays the status of the applications related to the environment and allows for [deploying applications](#deploy-application). Applications health and sync statuses are returned from the Argo CD tool.
+    b. **Applications** - displays the status of the applications related to the environment and allows for [deploying applications](#deploy-application). Applications health and sync statuses are returned from the Argo CD tool. The **Security** column shows the runtime findings of each application.
 
     c. **Pipelines** - displays all the deploy pipeline runs launched for this environment.
 
@@ -36105,7 +36394,7 @@ Use this view to understand each finding and apply the suggested remediation. **
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/cluster-vulnerability-reports" />
 </head>
 
-**Cluster Vulnerability Reports** under **Security > Cluster Security > Vulnerability Reports** list cluster-wide container image vulnerability reports. Unlike [Container Vulnerability Reports](container-vulnerability-reports) (namespace-scoped), the scope is the whole cluster. You can open each report to see scan metadata and the full list of CVEs.
+**Cluster Vulnerability Reports** under **Security > Cluster Security > Vulnerability Reports** list cluster-wide container image vulnerability reports. Unlike the [Vulnerabilities](container-vulnerability-reports) page of **Findings**, which lists the findings of DefectDojo, this page reads the cluster-scoped reports of Trivy Operator. You can open each report to see scan metadata and the full list of CVEs.
 
 ## Reports List
 
@@ -36169,7 +36458,7 @@ Use **Columns** (e.g. "Columns 7") to customize the table. **Pagination** (e.g. 
 
 ## Related Articles
 
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
 * [Cluster Configuration Audits](./cluster-configuration-audits.md)
 * [Cluster RBAC Assessments](./cluster-rbac-assessments.md)
 * [Cluster Infrastructure Assessments](./cluster-infrastructure-assessments.md)
@@ -36286,7 +36575,7 @@ This is how menu differs from others:
 
 | Location | Scope / use |
 |----------|-------------|
-| [Container Vulnerability Reports](./container-vulnerability-reports.md) | **Namespace** — images in use in a namespace. |
+| [Vulnerabilities](./container-vulnerability-reports.md) | **Platform** — the findings of DefectDojo in the code, the images, and the running workloads. |
 | [Cluster Vulnerability Reports](./cluster-vulnerability-reports.md) | **Cluster** — cluster-scoped image or SBOM-style reports. |
 | **Compliance > Vulnerability Reports** (this page) | Same **CVE-oriented** findings, presented under **Compliance** for **policy and reporting** workflows. |
 
@@ -36294,7 +36583,7 @@ Exact grouping depends on your product configuration; the **types of rows** (CVE
 
 ## Related Articles
 
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
 * [Cluster Vulnerability Reports](./cluster-vulnerability-reports.md)
 * [Compliance Configuration Audits](./compliance-configuration-audits.md)
 * [Compliance RBAC Assessments](./compliance-rbac-assessments.md)
@@ -36312,167 +36601,151 @@ Exact grouping depends on your product configuration; the **types of rows** (CVE
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/container-exposed-secrets" />
 </head>
 
-**Security > Container Scanning > Exposed Secrets** lists **credentials and other sensitive material** found inside **container images** (or related artifacts the scanner inspects), such as API keys, tokens, passwords, or private keys embedded in layers or files. This is **separate from vulnerability (CVE) reporting**: an image can have no critical CVEs and still contain a leaked secret.
+The **Security** > **Findings** > **Exposed Secrets** page lists the credentials and other sensitive values that the scanners found, such as API keys, tokens, passwords, or private keys. Use it to find the secrets to rotate and the code or images to fix. For the levels and the counting rules, refer to [Security Findings](./security-findings.md).
 
-Depending on how your environment is configured, you may get:
+![Exposed Secrets page](../../assets/user-guide/security/security-exposed-secrets.png "Exposed Secrets page")
 
-* **Findings** tied to a scanned image or workload, with **severity** or risk indicators.
-* **Location hints** (path, layer, or context) so you can trace the issue back to a build step, copied config, or baked-in file.
-* Actions or links to **open details** and follow **remediation** guidance.
+The page has two lists:
 
-Use this view to **rotate** any exposed credential and **change the build** so secrets are never committed into images (runtime `Secret` objects, external secrets, CI variables, `.dockerignore`, multi-stage builds without copying `.env`, etc.).
+* **Secrets in source code**: the `Gitleaks Scan` findings in the code of the codebases, from the security scan pipeline.
+* **Secrets in running workloads**: the exposed secrets that Trivy Operator found in the images of the running workloads, from krci-security-operator.
 
-This is how this fits Container Scanning:
+## Filters
 
-* [Container Scanning Overview](./container-scanning-overview.md) — high-level image risk for the namespace.
-* [Container Vulnerability Reports](./container-vulnerability-reports.md) — CVE-style drill-down per image.
+The filters are the following:
+
+* **Codebase**: the codebase of the secrets in source code.
+* **Clusters** and **Namespace**: the place of the secrets in running workloads.
+* **Severity**: one severity, or **All**.
+* **State**: **Active** by default, or **Mitigated**, **False positive**, **Out of scope**, or **Risk accepted**. Running workloads have no **Mitigated** state.
+
+## Secrets Lists
+
+Both lists have the **Severity**, **Rule**, **File : line**, and **Found in** columns. The **Found in** column shows the codebase and the branch of a secret in source code, and the cluster, namespace, workload, and container of a secret in a running workload. The icon at the end of a row opens the finding in DefectDojo, and each list has its own pages.
+
+The portal shows the rule and the file of a secret, and the line of a secret in source code, never the secret value. Rotate an exposed credential, then remove it from the code or the image: keep it in a Kubernetes Secret or an external secret store, and keep files such as `.env` out of the image build.
 
 ## Related Articles
 
-* [Container Scanning Overview](./container-scanning-overview.md)
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Security Findings](./security-findings.md)
+* [Security Overview](./container-scanning-overview.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
 
 ---
 
-## Container Scanning Overview
+## Security Overview
 
 <!-- markdownlint-disable MD025 -->
 
-# Container Scanning Overview
+# Security Overview
 
 <head>
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/container-scanning-overview" />
 </head>
 
-The **Container Scanning > Overview** page shows the **Trivy Security Overview** dashboard: a summary of container image vulnerabilities for the selected namespace (and cluster) in the portal header.
+The **Security** > **Findings** > **Overview** page shows the findings of the platform in DefectDojo by level, namespace, and codebase. It covers the namespace products of every cluster in DefectDojo: the Runtime findings start on the clusters of the Environments of this installation, and the **Clusters** filter adds the others. For the levels, the states, and the counting rules, refer to [Security Findings](./security-findings.md).
 
-## Key metrics
+![Security Overview page](../../assets/user-guide/security/security-overview.png "Security Overview page")
 
-At the top, four cards summarize the current state:
+## Filters
 
-* **Total Vulnerabilities** — Total number of vulnerabilities across all scanned images.
-* **Critical Vulnerabilities** — Count of critical issues (with a note that they require immediate attention).
-* **Images Scanned** — Number of container images scanned.
-* **Fixable Vulnerabilities** — How many vulnerabilities have a fix available (with a note "Fix available").
+The filters at the top of the page narrow every part of it:
 
-Use these to quickly see exposure and remediation potential.
+* **Level**: **All**, **Runtime**, **Image**, or **Code**.
+* **Clusters**: the clusters of the Runtime findings. The page starts with the clusters of the Environments of this installation, marked `(this installation)`.
+* **Namespace** and **Environment**: one namespace or one Environment of the Runtime findings.
+* **Codebase**: one codebase of the Code and Image findings.
+* **Severity**: one severity, or **All**.
+* **State**: **Active** by default, or **Mitigated**, **False positive**, **Out of scope**, or **Risk accepted**. Running workloads have no **Mitigated** state.
 
-## Severity Breakdown
+The **Clusters**, **Namespace**, and **Environment** filters appear when the Runtime level is in view, and the **Codebase** filter when the Code or Image level is in view.
 
-A table lists vulnerability distribution by severity:
+## Level Cards
 
-| Severity  | Count | Fixable | Distribution |
-|-----------|-------|---------|--------------|
-| Critical  | …     | …       | …% (bar)     |
-| High      | …     | …       | …% (bar)     |
-| Medium    | …     | …       | …% (bar)     |
-| Low       | …     | …       | …% (bar)     |
-| Unknown   | …     | …       | …% (bar)     |
-| **Total** | …     | …       | 100% (bar)   |
+The **Code**, **Image**, and **Runtime** cards show one line per scan type, with the number of scans and the counts by severity:
 
-Each row shows the count, how many are fixable, and a horizontal bar for the share of that severity in the total.
+* **Code**: `Semgrep JSON Report` and `Gitleaks Scan` of the branches of the codebases in view.
+* **Image**: `Trivy Scan` and `Anchore Grype` of the images that the CI security scan scanned.
+* **Runtime**: **Vulnerabilities** and **Exposed secrets** of the workloads that run in the namespaces in view, from `Trivy Operator Scan`.
 
-## Severity Distribution
+A card has no total, because the portal does not add the counts of two scanners. The icon of a line opens the matching findings on the **Vulnerabilities** or **Exposed Secrets** page.
 
-A **donut chart** shows the same breakdown by severity (e.g. Critical, High, Medium, Low, Unknown) with labels and percentages, so you can see at a glance where most issues sit.
+## Top Namespaces and Codebases
 
-## Top Vulnerable Images
+Below the cards are two lists:
 
-A table lists images with the highest vulnerability counts. For each image you typically see:
+* **Namespaces with the most findings**: the namespace, its Environment or `Managed`, the counts by severity, and the number of exposed secrets.
+* **Codebases with the most findings**: the codebase, its scan with the most severe findings with the branch and the image, and the counts by severity.
 
-* Image name (e.g. `library/nginx:latest`).
-* Namespace (e.g. the current namespace).
-* Counts by severity: Critical, High, Medium, Low.
-* Total vulnerability count.
+## Namespaces and Codebases Tabs
 
-Use this to prioritize which images to update or replace.
+The **Namespaces** tab lists the namespace products of each cluster in a table, with the Environment, the counts by severity, and the number of exposed secrets. The namespaces of the Environments and the namespaces that the installation manages come first, under **Environments and managed namespaces**. A namespace is managed when its namespace product carries the tenant tag of the installation, which krci-security-operator writes when it is [configured for it](../../operator-guide/devsecops/runtime-security-findings.md#label-tags). The other namespaces of the cluster follow under **Other namespaces**. A row links to its Environment, to the vulnerabilities and exposed secrets of the namespace, and to the namespace product in DefectDojo.
 
-## Vulnerability Reports
-
-At the bottom of the page, a **Vulnerability Reports** block is shown: *View all container vulnerability scan results*, with an arrow. **Clicking this block opens the [Vulnerability Reports](container-vulnerability-reports) section**, where you can see the full list of container vulnerability scan results and drill into details.
+The **Codebases** tab lists every Code and Image scan of the codebases: the level, the scan with its branch and image, the counts by severity, and the date of the last upload. An image is marked `Own image` or `Third-party image`. A codebase without a scan has a row with `No scan data`. A row links to the **Security Findings** tab of the codebase, to the findings of the scan, and to the test in DefectDojo.
 
 ## Related Articles
 
-* [Container Vulnerability Reports](./container-vulnerability-reports.md)
+* [Security Findings](./security-findings.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
 * [Exposed Secrets](./container-exposed-secrets.md)
 
 ---
 
-## Container Vulnerability Reports
+## Vulnerabilities
 
 <!-- markdownlint-disable MD025 -->
 
-# Container Vulnerability Reports
+# Vulnerabilities
 
 <head>
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/container-vulnerability-reports" />
 </head>
 
-**Container Vulnerability Reports** lists unique container images that have vulnerabilities in the selected namespace. You can open each report to see scan metadata and the full list of CVEs. This page is reachable from **Security > Container Scanning > Vulnerability Reports** or by clicking the **Vulnerability Reports** block on the [Container Scanning Overview](container-scanning-overview) page.
+The **Security** > **Findings** > **Vulnerabilities** page lists the vulnerability findings of the platform in DefectDojo, most severe first. Use it to find where a vulnerability occurs, for example, to check whether a CVE affects the platform. For the levels and the counting rules, refer to [Security Findings](./security-findings.md).
 
-## Reports List
+![Vulnerabilities page](../../assets/user-guide/security/security-vulnerabilities.png "Vulnerabilities page")
 
-The page shows a short description such as *Unique container images with vulnerabilities in namespace &lt;namespace&gt;*. At the top right you can change the **Namespace** to filter by namespace.
+## Filters
 
-### Table
+The page shows one level at a time, because the Runtime findings and the Code or Image findings are separate lists in DefectDojo. The filters are the following:
 
-Use the **Columns** control (e.g. "Columns 9") to choose which columns are visible. The table includes:
+* **Level**: **Runtime** by default, **Image**, or **Code**.
+* **Clusters** and **Namespace**: the place of the Runtime findings.
+* **Codebase**: the codebase of the Image and Code findings.
+* **Severity**: one severity, or **All**.
+* **State**: **Active** by default, or **False positive**, **Out of scope**, or **Risk accepted**. The Image and Code levels also have **Mitigated**.
+* **Vulnerability id (exact)**: a vulnerability ID, for example, `CVE-2026-12345`.
+* **Component (contains)**: a part of the component name, for example, `openssl`.
 
-| Column       | Description |
-|-------------|-------------|
-| **Image**   | Container image (e.g. `library/nginx:latest`). Rows can be expanded (arrow) for more detail. |
-| **Namespace** | Namespace where the image is used. |
-| **Resources** | Number of resources using this image (e.g. "1 resource"); the value is clickable and leads to the report details. |
-| **Critical** | Count of critical vulnerabilities. |
-| **High**     | Count of high-severity vulnerabilities. |
-| **Medium**   | Count of medium-severity. |
-| **Low**      | Count of low-severity. |
-| **Total**    | Total vulnerability count. |
-| **Last Scan**| Date and time of the last scan. |
+Type the vulnerability ID or the component, and click **Apply**.
 
-**Pagination** at the bottom (e.g. "Rows per page 25", "1–1 of 1") lets you move through the list. Click a row or the **Resources** link to open **Report Details** for that image.
+## Findings List
 
-## Report Details
+The list has the following columns:
 
-When you open a report, the breadcrumbs show **Security > Container Scanning > Vulnerability Reports > Report Details**.
+| Column | Description |
+|---|---|
+| **Severity** | The severity of the finding |
+| **Finding** | The title of the finding |
+| **Vulnerability** | The vulnerability IDs, for example, a CVE. Runtime and Image levels |
+| **Component** | The affected component and its version. Runtime and Image levels |
+| **Fix** | `Fix available`, with the fixed version where the scanner reports it, or `No fix`. Runtime and Image levels |
+| **Location** | The file and the line. Code level |
+| **Found in** | The place of the finding |
 
-At the top you see:
+The **Found in** column shows the following:
 
-* **Severity summary** — Badges with counts: Critical, High, Medium, Low, Unknown (e.g. "0 Critical", "5 High").
-* **Container block** — Image name (e.g. `index.docker.io/library/nginx:latest`), **Container** name, **Resource** (e.g. ReplicaSet/webserver-bc6dbb848), **Namespace**, and base **OS** (e.g. debian 13.3).
+* For Runtime findings: the cluster and the namespace, the workload, the container, and the image tag, with links to the Environment and to the **Security Findings** tab of the codebase.
+* For Code and Image findings: the codebase, with a link to its **Security Findings** tab, the branch, and the image with its tag.
 
-Two tabs are available: **Overview** and **Vulnerabilities** (with the total count, e.g. "Vulnerabilities 5").
+The icon at the end of a row opens the finding in DefectDojo. A triaged finding shows its state, for example, `False positive`, and is dimmed.
 
-### Overview Tab
-
-The Overview tab shows structured information:
-
-* **Scan Information** — **Scanner** (e.g. Trivy), **Scanner Version** (e.g. 0.66.0), **Vendor** (e.g. Aqua Security), **Last Scan** (date and time).
-* **Image Information** — **Registry** (e.g. index.docker.io), **Repository** (e.g. library/nginx), **Tag** (e.g. latest), **Digest** (truncated hash).
-* **Operating System** — **Family** and **Version** of the base image (e.g. debian 13.3).
-* **Resource Information** — **Namespace**, **Resource Kind** (e.g. ReplicaSet), **Resource Name**, **Container** name.
-
-Use this to understand how and when the image was scanned and where it runs.
-
-### Vulnerabilities Tab
-
-The **Vulnerabilities** tab lists all findings for this image. The table has:
-
-| Column              | Description |
-|---------------------|-------------|
-| **CVE ID**          | CVE identifier (e.g. CVE-2026-0861, CVE-2026-22695). **Each CVE ID is a link** that opens the vulnerability details in the [Aqua Vulnerability Database](https://avd.aquasec.com/) (e.g. `https://avd.aquasec.com/nvd/2026/cve-2026-0861/`), where you can read description, CVSS, affected software, and mitigations. |
-| **Severity**        | Severity level (e.g. High), often with a colored tag. |
-| **Resource**       | Affected package or component. |
-| **Installed Version** | Version currently in the image. |
-| **Fixed Version**   | Version that fixes the issue (may be empty if no fix is known). |
-| **Score**           | Severity score (e.g. 8.1, 7.1). |
-| **Title**           | Short description of the vulnerability. |
-
-Use **Columns** (e.g. "Columns 7") to customize the table. **Pagination** (e.g. "Rows per page: 25", "1–5 of 5") lets you move through the list when there are many vulnerabilities.
+The list shows 25 rows per page by default, and up to 100. When DefectDojo holds more findings of a state than the list shows, the list says so.
 
 ## Related Articles
 
-* [Container Scanning Overview](./container-scanning-overview.md)
+* [Security Findings](./security-findings.md)
+* [Security Overview](./container-scanning-overview.md)
 * [Exposed Secrets](./container-exposed-secrets.md)
 
 ---
@@ -36669,7 +36942,9 @@ The Security section covers security settings, access control, secrets managemen
 
 :::note
 
-* The **Trivy** tool manages **scanning and hardening** views: **Container Scanning**, **Namespace Security**, **Cluster Security** (configuration audits, RBAC, infrastructure, cluster vulnerability reports, compliance benchmarks and related drill-downs), and the **Compliance** entries that mirror those scan types. If **Trivy** is not integrated and running against your cluster/namespaces, **those screens stay empty or without fresh data**.
+* The **Trivy** tool manages **scanning and hardening** views: **Namespace Security**, **Cluster Security** (configuration audits, RBAC, infrastructure, cluster vulnerability reports, compliance benchmarks and related drill-downs), and the **Compliance** entries that mirror those scan types. If **Trivy** is not integrated and running against your cluster/namespaces, **those screens stay empty or without fresh data**.
+
+* **Findings** ([Security Findings](./security-findings)) come from **DefectDojo**: the security scans of the pipelines and the runtime findings of krci-security-operator.
 
 * **SCA** (this portfolio and [Projects](./sca-projects)) comes from **Dependency Track** (BOMs, component vulnerabilities, policies).
 
@@ -36678,7 +36953,7 @@ The Security section covers security settings, access control, secrets managemen
 
 * **SCA** (Software Composition Analysis) — [Overview](./sca-overview), [Projects](./sca-projects)
 * **SAST** — [SAST](./sca-sast)
-* **Container Scanning** — [Overview](./container-scanning-overview), [Vulnerability Reports](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
+* **Findings** — [Security Findings](./security-findings), [Overview](./container-scanning-overview), [Vulnerabilities](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
 * **Namespace Security** — [Configuration Audits](./namespace-configuration-audits), [RBAC Assessments](./namespace-rbac-assessments), [Infrastructure Assessments](./namespace-infrastructure-assessments)
 * **Cluster Security** — [Compliance](./cluster-compliance), [Configuration Audits](./cluster-configuration-audits), [RBAC Assessments](./cluster-rbac-assessments), [Infrastructure Assessments](./cluster-infrastructure-assessments), [Vulnerability Reports](./cluster-vulnerability-reports)
 * **Compliance** — [Configuration Audits](./compliance-configuration-audits), [RBAC Assessments](./compliance-rbac-assessments), [Infrastructure Assessments](./compliance-infrastructure-assessments), [Vulnerability Reports](./compliance-vulnerability-reports)
@@ -36910,6 +37185,118 @@ Use **Columns** to customize the table. **Pagination** at the bottom (e.g. "Rows
 
 ---
 
+## Security Findings
+
+<!-- markdownlint-disable MD025 -->
+
+# Security Findings
+
+<head>
+  <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security/security-findings" />
+</head>
+
+The KubeRocketCI portal shows the security findings that DefectDojo holds for the codebases and the Environments of the platform. The findings come from the security scans of the pipelines and from the scans of the running workloads. The portal shows the findings and links to DefectDojo, where they are triaged.
+
+The findings appear in the following places:
+
+* The **Security Findings** tab and the security line of a project. See [Project: Security Findings Tab](#project-security-findings-tab).
+* The **Applications** and **Overview** tabs of an Environment. See [Environment: Applications and Overview Tabs](#environment-applications-and-overview-tabs).
+* The **Environments** tab of a Deployment. See [Deployment: Environments Tab](#deployment-environments-tab).
+* The **Security** > **Findings** pages: [Security Overview](./container-scanning-overview.md), [Vulnerabilities](./container-vulnerability-reports.md), and [Exposed Secrets](./container-exposed-secrets.md).
+
+:::note
+  The portal reads DefectDojo with its own connection. To configure it, refer to [Configure the KubeRocketCI Portal](../../operator-guide/devsecops/defectdojo.md#configure-the-kuberocketci-portal).
+:::
+
+## Levels and Producers
+
+Each finding belongs to one of three levels, by the place where it was found:
+
+| Level | Where | Scan types | Producer |
+|---|---|---|---|
+| **Code** | The source code of a branch | `Semgrep JSON Report` (SAST) and `Gitleaks Scan` (secret detection) | The security scan pipeline, started from the portal |
+| **Image** | The container images built from a branch and the images of its Helm chart | `Trivy Scan` and `Anchore Grype` | The security scan pipeline |
+| **Runtime** | The containers that run in the Environments | `Trivy Operator Scan`, with two report kinds: vulnerabilities and exposed secrets | krci-security-operator, from the reports of Trivy Operator |
+
+Build, review, and deploy pipelines write nothing to DefectDojo, so a codebase that never ran a security scan has no Code or Image data. The `image-scan-remote` pipeline also uploads Image findings, but a scan that only this pipeline uploaded has no branch: it appears on the **Vulnerabilities** page and not in the views of a project. A scan uploaded before KubeRocketCI 3.17 has no codebase tags, and the portal finds it after the next security scan of the codebase. For the pipelines, refer to [Security Scanning Pipelines](../../operator-guide/devsecops/security-pipelines.md). For the runtime findings, refer to [Runtime Security Findings in DefectDojo](../../operator-guide/devsecops/runtime-security-findings.md).
+
+## States
+
+Each view shows the findings or one of the following states:
+
+| State | Shown as | Meaning |
+|---|---|---|
+| Findings | The counts by severity, for example `C 4` and `H 2`, and the number of exposed secrets | The scans hold active findings |
+| Clean | `Clean`, or `No findings` with the date of the last upload | Scans exist and hold no active finding |
+| No scan data | `No scan data`, and a dash (`—`) instead of the counts | No scan exists for the level, so nothing is known about it: a dash is not a zero. The view names the producer that writes the data: the CI security scan for Code and Image, the security operator for Runtime |
+| Not running | `Not running` | The scanned workload or container no longer runs. The portal does not count its findings |
+| Not connected | `DefectDojo is not connected` | The portal has no DefectDojo address or token. The full views add a link to the configuration guide |
+| Unreachable | `DefectDojo is unreachable` and **Retry** | The portal cannot reach DefectDojo, or DefectDojo rejects its token. The rest of the page works |
+| Load failed | `Failed to load security findings` and **Retry** | The request failed for another reason |
+
+## How the Portal Counts Findings
+
+The counts follow these rules:
+
+* The counts include active findings only. The triaged findings, which are mitigated, false positive, out of scope, or risk accepted, are behind the **State** filter of the **Findings** pages and the **Show triaged** switch of a scan.
+* The portal never adds the counts of two scanners: `Trivy Scan` and `Anchore Grype` scan the same image, and DefectDojo does not merge their findings. A card or a summary shows one line per scan type, not a total.
+* For the running workloads, the severity counts are those of the vulnerabilities, and the number of exposed secrets, counted apart, stands next to them.
+* The portal reads a limited number of active exposed secrets for a view. When the namespaces of the view hold more, the exposed secrets past the limit are counted as vulnerabilities, and the view says so.
+* The image as built and the same image as running are counted apart, and their counts can differ even for one image tag: the CI scan and Trivy Operator run with their own settings. For example, Trivy Operator can be set to report only the vulnerabilities that have a fix.
+* Runtime vulnerabilities carry no fix version, file path, or line, and the portal shows only whether a fix is available. Runtime exposed secrets carry a file path but no line.
+
+## Project: Security Findings Tab
+
+The **Security Findings** tab of a project lists every scan of the codebase in one table, in the **Code**, **Image**, and **Runtime** sections. To open it, go to **Projects**, select a project, and open the **Security Findings** tab.
+
+![Security Findings tab of a project](../../assets/user-guide/security/codebase-security-findings-tab.png "Security Findings tab of a project")
+
+The sections contain the following rows:
+
+* **Code**: one row per scanner and branch. The tab shows the branches that exist in the platform, the default branch first.
+* **Image**: one row per scanner, branch, and image. The image that the codebase builds is marked `Own image`, and the other images of its chart are marked `Third-party image`. The **Image tag** column shows the scanned tag.
+* **Runtime**: one row per container of the codebase in each Environment where it runs, with its workload and the number of exposed secrets. A container that no longer runs is marked `Not running`.
+
+A row shows the counts by severity, the number of triaged findings, and the date of the last upload, and links to the test in DefectDojo. Expand a row to see its findings. Filter them by severity, and turn on **Show triaged** to see the triaged ones. A Runtime row has two tabs, **Vulnerabilities** and **Exposed secrets**.
+
+For the own image, the **Built vs running** tab puts the image as built next to the same image as running in each Environment, with the image tags and the counts of both. It groups the findings by component and marks an Environment that runs the scanned tag with `Same image tag`.
+
+A section without a scan shows `No scan data` and names the producer. When the tab is opened from an Environment, it highlights that Environment.
+
+### Security Line on the Overview Tab
+
+The first row of the **Overview** tab of a project, **Security findings**, sums up each level in one phrase. For Code and Image, it names the scan of the default branch with the most severe findings: the highest severity, its count, and the scanner. For Runtime, it names the report kind and the Environment instead of the scanner. The other phrases are `Clean`, `— No scan data`, and `Not running`. Click the line to open the **Security Findings** tab.
+
+![Security line of a project](../../assets/user-guide/security/codebase-security-line.png "Security line of a project")
+
+## Environment: Applications and Overview Tabs
+
+The page of an Environment shows the runtime findings of its namespace in two tabs. To open the page, go to **Deployments**, select a Deployment, and click the Environment name.
+
+* The **Applications** tab has the **Security** column. For each application, it shows the counts by severity of the running containers and the number of exposed secrets, with one line per container when several run. An application without counts shows `Clean`, `No scan data`, or `Not running`. The icon next to the cell opens the **Security Findings** tab of the codebase on this Environment.
+
+    ![Security column of an Environment](../../assets/user-guide/security/environment-applications-security.png "Security column of an Environment")
+
+* The **Overview** tab has the **Runtime security** card. It counts the vulnerabilities and the exposed secrets of the whole namespace and shows how many workload containers are scanned and how many of them belong to no codebase. Its links open this namespace on the **Vulnerabilities** and **Exposed Secrets** pages, and its namespace product in DefectDojo.
+
+    ![Runtime security card of an Environment](../../assets/user-guide/security/environment-runtime-security.png "Runtime security card of an Environment")
+
+## Deployment: Environments Tab
+
+The **Environments** tab of a Deployment shows a findings row on each Environment card: the counts by severity of the running workloads and the number of exposed secrets, or `Clean`, `Not running`, or `— No scan data`. The row opens the **Overview** tab of the Environment.
+
+![Findings of the Environments of a Deployment](../../assets/user-guide/security/deployment-environments-security.png "Findings of the Environments of a Deployment")
+
+## Related Articles
+
+* [Security Overview](./container-scanning-overview.md)
+* [Vulnerabilities](./container-vulnerability-reports.md)
+* [Exposed Secrets](./container-exposed-secrets.md)
+* [Install and Integrate DefectDojo](../../operator-guide/devsecops/defectdojo.md)
+* [Manage Deployments](../manage-environments.md)
+
+---
+
 ## Security
 
 <!-- markdownlint-disable MD025 -->
@@ -36920,7 +37307,7 @@ Use **Columns** to customize the table. **Pagination** at the bottom (e.g. "Rows
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/user-guide/security" />
 </head>
 
-The Security section is documented under its sub-sections. For the main overview and SCA portfolio dashboard, see **[SCA Overview](security/sca-overview)**.
+The Security section is documented under its sub-sections. For the main overview and SCA portfolio dashboard, see **[SCA Overview](security/sca-overview)**. For the DefectDojo findings of codebases and Environments, see **[Security Findings](security/security-findings)**.
 
 ---
 
@@ -37416,30 +37803,33 @@ Additionally, users can track any specific application status and deployed versi
 
 5. To delete the widget, hover your mouse cursor over the widget block and click the bin icon that appears.
 
-## SonarQube & Dependency-Track Widgets
+## SonarQube, Dependency-Track, and DefectDojo Widgets
 
-KubeRocketCI also offers widgets to track codebases' code quality directly from the KubeRocketCI portal. These widgets pull codebase-related data from SonarQube and Dependency-Track tools. To view them, open **Projects**, select a project, and open the following tabs:
+KubeRocketCI also offers widgets to track codebases' code quality and security directly from the KubeRocketCI portal. These widgets pull codebase-related data from SonarQube, Dependency-Track, and DefectDojo. To view them, open **Projects**, select a project, and open the following tabs:
 
 * **Code Quality** — SonarQube quality gate status and metrics for the project.
 * **Dependencies** — Dependency-Track vulnerability metrics and findings for the project.
+* **Security Findings** — DefectDojo findings of the project in its code, its images, and its running containers. See [Security Findings](./security/security-findings.md).
 
-The widgets use a separate connection from the one that pipelines use. Pipelines upload scan results with the `ci-sonarqube` and `ci-dependency-track` secrets. The portal reads the results back with its own credentials, which you configure in the portal deployment. Integrating the tools with pipelines is therefore not enough for the widgets to work.
+The widgets use a separate connection from the one that pipelines use. Pipelines upload scan results with the `ci-sonarqube`, `ci-dependency-track`, and `ci-defectdojo` secrets. The portal reads the results back with its own credentials, which you configure in the portal deployment. Integrating the tools with pipelines is therefore not enough for the widgets to work.
 
 To enable these widgets, complete the following steps:
 
-1. Integrate the platform with [SonarQube](../operator-guide/code-quality/sonarqube.md) and/or [Dependency-Track](../operator-guide/devsecops/dependency-track.md) so that pipelines can upload scan results.
+1. Integrate the platform with [SonarQube](../operator-guide/code-quality/sonarqube.md), [Dependency-Track](../operator-guide/devsecops/dependency-track.md), or [DefectDojo](../operator-guide/devsecops/defectdojo.md) so that pipelines can upload scan results.
 2. Configure the portal to read the results:
     * SonarQube: set `SONAR_HOST_URL` and `SONAR_TOKEN`. See [Configure the KubeRocketCI Portal](../operator-guide/code-quality/sonarqube.md#configure-the-kuberocketci-portal).
     * Dependency-Track: set `DEPENDENCY_TRACK_URL` and `DEPENDENCY_TRACK_API_KEY`, and grant the API key team the required permissions. See [Configure the KubeRocketCI Portal](../operator-guide/devsecops/dependency-track.md#configure-the-kuberocketci-portal).
+    * DefectDojo: set `DEFECTDOJO_URL` and `DEFECTDOJO_TOKEN` of a DefectDojo user for the portal. See [Configure the KubeRocketCI Portal](../operator-guide/devsecops/defectdojo.md#configure-the-kuberocketci-portal).
 3. Run the pipelines that feed each widget:
     * **Code Quality** — run a build pipeline for the codebase. The SonarQube scan is part of the build and review pipelines.
     * **Dependencies** — run a [security pipeline](./tekton-pipelines.md#security-test-and-release-pipeline) for the codebase. It generates the SBOM and uploads it to Dependency-Track. Build and review pipelines do not upload SBOMs.
+    * **Security Findings** — run a [security pipeline](./tekton-pipelines.md#security-test-and-release-pipeline) for the codebase for the Code and Image findings. The Runtime findings come from krci-security-operator in the clusters of the Environments.
 
 :::note
 At least one successful run of the corresponding pipeline is required for the widget to show data.
 :::
 
-4. Open the **Code Quality** and **Dependencies** tabs of the project and verify that the data is displayed.
+4. Open the **Code Quality**, **Dependencies**, and **Security Findings** tabs of the project and verify that the data is displayed.
 
 :::note
 The SonarQube and Dependency-Track widgets only track the default branch. Dependency-Track looks up the project by the codebase name and the default branch name as the project version, for example `my-app` and `main`.

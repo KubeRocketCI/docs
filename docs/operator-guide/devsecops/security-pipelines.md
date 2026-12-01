@@ -285,20 +285,27 @@ Product Type: "KubeRocketCI"
        │         └─ Findings: [...]
        │
        ├─ Engagement: "image:registry.example.com/myapp"
-       │    ├─ Test: "Trivy Scan" (version: 1.0.0)
+       │    ├─ Test: "Trivy Scan (main)" (version: 1.0.0)
        │    │    └─ Findings: [...]
-       │    └─ Test: "Anchore Grype" (version: 1.0.0)
-       │         └─ Findings: [...]
+       │    ├─ Test: "Anchore Grype (main)" (version: 1.0.0)
+       │    │    └─ Findings: [...]
+       │    ├─ Test: "Trivy Scan (feature/login)" (version: 1.1.0)
+       │    └─ Test: "Anchore Grype (feature/login)" (version: 1.1.0)
        │
        └─ Engagement: "image:nginx"
-            ├─ Test: "Trivy Scan" (version: 1.25)
-            └─ Test: "Anchore Grype" (version: 1.25)
+            ├─ Test: "Trivy Scan (main)" (version: 1.25)
+            ├─ Test: "Anchore Grype (main)" (version: 1.25)
+            └─ Test: "Trivy Scan (remote image)" (version: 1.25)
 ```
 
 - **Product Type** — `KubeRocketCI`, the default of the `DD_PRODUCT_TYPE_NAME` task parameter. The pipelines of the chart do not pass this parameter, so they always use the default. Groups all platform codebases.
 - **Product** — one per KubeRocketCI Codebase. Named after the Codebase (e.g., `my-java-app`).
 - **Engagement** — groups related scans. Naming depends on the scan source (see table below).
-- **Test** — one per scanner in an engagement, titled with the scan type. Each reimport updates this test. Holds the actual findings.
+- **Test** — holds the actual findings. Each reimport updates its test. A code security engagement has one test per scanner, titled with the scan type, and so does the `container-security` engagement of the TAR image scans. From edp-tekton 0.30.0, an `image:` engagement has one test per scanner and branch, titled `<scan type> (<branch>)`, or `<scan type> (no branch)` when the task gets no branch. The `image-scan-remote` pipeline writes a test of its own, titled `Trivy Scan (remote image)`. The triage of a finding applies to the test of one branch.
+
+:::note
+If deduplication is enabled in DefectDojo, a finding that appears in the tests of two branches can be marked as a duplicate in one of them. The KubeRocketCI Portal counts only the findings that are not duplicates, so that test can show fewer findings than its scan reported, or none.
+:::
 
 The image tests store the image tag as the test `version`, or `sha256:` and the first 12 characters of the digest when the reference has a digest and no tag. In the security-scan pipelines, the code security tests and the image tests store the `git-source-revision` of the run as the test branch (`branch_tag`). The code security tests have no version, because the pipelines do not pass `DD_VERSION`.
 
@@ -310,14 +317,14 @@ From edp-tekton 0.30.0, the `security`, `image-scan-chart`, and `image-scan-remo
 | `app.edp.epam.com/tenant` | The namespace of the pipeline run, that is, the platform namespace | All |
 | `oci-image` | The normalized image name. See [Image Name Normalization](#image-name-normalization) | Image tests |
 
-The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. Its views of a codebase, such as the **Security Findings** tab of a project, also need the test branch to be a branch of the codebase, so a test that only `image-scan-remote` uploaded appears on the **Vulnerabilities** page of the portal only. A test uploaded by an earlier version has no tags, so the portal finds it after the next scan into it.
+The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. Its views of a codebase, such as the **Security Findings** tab of a project, also need the test branch to be a branch of the codebase, so the test of `image-scan-remote`, which has no branch, appears on the **Vulnerabilities** page of the portal only, as do the tests of a deleted branch until you delete them in DefectDojo. A code security test uploaded by an earlier version has no tags, so the portal finds it after the next scan into it. An image test of an earlier version, titled with the scan type only, gets no more scans and keeps its findings until you delete it. See [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 ### Engagement Naming Strategy
 
 | Scan Source | Engagement Name | Rationale |
 |:----------:|----------------|-----------|
 | Code security scans | `code-security-{branch}`, where `{branch}` is the `git-source-revision` of the run (`code-security` when the task gets no branch) | One engagement per branch for SAST and secret findings |
-| Container image scans | `image:{image-name}`, where `{image-name}` is the normalized image reference. See [Image Name Normalization](#image-name-normalization) | Reimport selects the test by engagement, scan type, and test title, and `close_old_findings` closes findings only inside that test. One engagement per image keeps each image in its own test, whatever form its reference is written in. The image tag, or `sha256:` and 12 characters of the digest for an image with a digest and no tag, is stored as the test `version`. Every scan of the image, from any branch or of any tag, and by the security-scan or the image-scan-remote pipeline, replaces the findings of the previous scan |
+| Container image scans | `image:{image-name}`, where `{image-name}` is the normalized image reference. See [Image Name Normalization](#image-name-normalization) | Reimport selects the test by engagement, scan type, and test title, and `close_old_findings` closes findings only inside that test. One engagement per image keeps the tests of an image together, whatever form its reference is written in. The test title carries the branch, so each branch keeps its own test per scanner, and a scan replaces only the findings of the previous scan of its branch, of any tag. With DefectDojo earlier than 2.56.0, the first scan of a branch also closes the findings of the other branches that its report does not have, until their next scan. The image tag, or `sha256:` and 12 characters of the digest for an image with a digest and no tag, is stored as the test `version` |
 | TAR image scans | `container-security` | Default of the `DD_ENGAGEMENT_NAME` parameter of the `image-scan` task |
 
 #### Image Name Normalization
@@ -370,7 +377,7 @@ Parameters sent with every upload:
 | `product_type_name` | `DD_PRODUCT_TYPE_NAME` task parameter, default `KubeRocketCI` | Product type grouping |
 | `product_name` | `{CODEBASE_NAME}` | Maps to the KubeRocketCI Codebase |
 | `engagement_name` | See [Engagement Naming Strategy](#engagement-naming-strategy) | Engagement of the test |
-| `test_title` | The scan type, for example `Trivy Scan` | Test title. Reimport selects the test by engagement, scan type, and title |
+| `test_title` | The scan type, for example `Trivy Scan`. From edp-tekton 0.30.0, an image test of `image-scan-chart` adds the branch, for example `Trivy Scan (main)`, or `(no branch)` when the task gets no branch, and `image-scan-remote` sends `Trivy Scan (remote image)` | Test title. Reimport selects the test by engagement, scan type, and title |
 
 Parameters sent only when they have a value:
 
@@ -593,16 +600,16 @@ Product: payment-service
   │    └─ (Semgrep + Gitleaks findings from Task A)
   │
   ├─ Engagement: "image:registry.example.com/payment-service"
-  │    ├─ Test: "Trivy Scan" (version: 0.1.0-SNAPSHOT.42, branch: main)
+  │    ├─ Test: "Trivy Scan (main)" (version: 0.1.0-SNAPSHOT.42, branch: main)
   │    │    ├─ Finding: CVE-2024-32002 — git 2.43.0 [HIGH]
   │    │    └─ Finding: CVE-2024-6345 — setuptools 69.0.3 [HIGH]
-  │    └─ Test: "Anchore Grype" (version: 0.1.0-SNAPSHOT.42, branch: main)
+  │    └─ Test: "Anchore Grype (main)" (version: 0.1.0-SNAPSHOT.42, branch: main)
   │         └─ Finding: CVE-2024-32002 — git 2.43.0 [High]
   │
   └─ Engagement: "image:nginx"
-       ├─ Test: "Trivy Scan" (version: 1.25-alpine, branch: main)
+       ├─ Test: "Trivy Scan (main)" (version: 1.25-alpine, branch: main)
        │    └─ Finding: CVE-2024-24790 — Go standard library [CRITICAL]
-       └─ Test: "Anchore Grype" (version: 1.25-alpine, branch: main)
+       └─ Test: "Anchore Grype (main)" (version: 1.25-alpine, branch: main)
             └─ Finding: CVE-2024-24790 — Go standard library [Critical]
 ```
 
@@ -617,7 +624,7 @@ params:
   CODEBASE_NAME: "payment-service"
 ```
 
-This runs Trivy against the remote registry and uploads results to the existing `payment-service` product in DefectDojo. The upload goes to the `Trivy Scan` test of the `image:registry.example.com/payment-service` engagement, the same test that the security-scan pipeline writes, and replaces its findings and version. The `Anchore Grype` test does not change.
+This runs Trivy against the remote registry and uploads results to the existing `payment-service` product in DefectDojo. The upload goes to the `Trivy Scan (remote image)` test of the `image:registry.example.com/payment-service` engagement, a test of its own: the tests that the security-scan pipeline writes for each branch do not change.
 
 ### Security Coverage Summary
 

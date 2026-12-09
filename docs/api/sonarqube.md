@@ -664,11 +664,23 @@ SonarQualityProfileSpec defines the desired state of SonarQualityProfile
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>parent</b></td>
+        <td>string</td>
+        <td>
+          Parent is a name of the parent quality profile of the same language.
+          Rules inherited from the parent are not deactivated by the Rules sync.
+          Removing this field keeps the current parent of the quality profile.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#sonarqualityprofilespecruleskey">rules</a></b></td>
         <td>map[string]object</td>
         <td>
           Rules is a list of rules for quality profile.
-          Key is a rule key, value is a rule.<br/>
+          Key is a rule key, value is a rule.
+          A rule activated in the quality profile and absent from the list is deactivated.
+          An inherited rule that is overridden in the quality profile and absent from the list
+          is reset to the severity and params of the parent profile.<br/>
         </td>
         <td>false</td>
       </tr></tbody>

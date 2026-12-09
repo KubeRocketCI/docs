@@ -157,17 +157,38 @@ Permissions in SonarQube are associated with projects through permission templat
 
 ### Quality Gates
 
-Quality Gates are used to ensure that code quality standards are met before further development or deployment proceeds:
+Quality Gates ensure that code quality standards are met before further development or deployment proceeds. The Sonar Operator manages them as `SonarQualityGate` resources:
 
-- **KubeRocketCI way (default):** KuberocketCI quality gates are defined in the SonarQube instance, specifically tailored for the KubeRocketCI project.
-- **Sonar way (built-in):** These are predefined quality gates available directly in SonarQube, not customized for any specific project but rather standardized for general use.
+- **Mastery (default):** The strictest gate. Requires no new issues (`new_violations`), 80% overall and new-code coverage, at most 3% duplicated lines on new code, all security hotspots reviewed, and no worse than C security rating and D reliability rating. Tests must pass without errors or failures.
+- **Standard:** The same conditions as Mastery, except that new issues are not blocking.
+- **Light-no-Bugs, Light-no-Coverage, Light-no-Coverage-no-Hotspots, Light-no-NewCodeCoverage, Light-no-Security, Light-no-SecurityHotspots:** Relaxed variants for projects with a temporary exception. Each one drops the check named in its title, for example, **Light-no-Security** drops the security rating and security hotspots review conditions.
+- **Out-of-scope:** A gate without conditions for projects that are not subject to quality checks.
+- **Sonar way (built-in):** The predefined SonarQube gate, not customized for any specific project.
+
+To use a gate other than the default for a project, assign it to the project in SonarQube under **Project Settings** > **Quality Gate**.
 
     ![sonarqube kuberocketci quality gate](../../assets/operator-guide/code-quality/sonarqube-kuberocketci-qualitygate.png "sonarqube kuberocketci quality gate")
 
 ### Quality Profiles
 
-Quality Profiles define the rules used during code analysis. The Sonar Operator manages quality profiles with the following default setup:
-- **KubeRocketCI way (default):** A Java quality profile based on KubeRocketCI best practices, offering tailored rule sets.
+Quality Profiles define the rules used during code analysis. The Sonar Operator manages them as `SonarQualityProfile` resources:
+
+- **New way (default for Java):** Inherits from the built-in **Sonar way** profile (`spec.parent: Sonar way`) and adds the FindBugs, FindSecBugs, and Checkstyle rules with the KubeRocketCI severity overrides. The profile requires the FindBugs plugin 4.7.0 and the Checkstyle plugin, which are installed with the add-ons [SonarQube plugins](https://github.com/epam/edp-cluster-add-ons/blob/main/clusters/core/addons/sonar/values.yaml).
+- **Sonar way (built-in):** The profile that **New way** inherits from. Rules inherited from the parent are not listed in the resource and follow the parent profile.
+
+The previous **edp-way** profile and **EDP way** quality gate are no longer provided. Analyses of projects that used them continue with the default profile and gate.
+
+:::note
+The Sonar Operator does not deactivate inherited rules, so the rule `java:S4544` stays active in **New way**. Deactivate it once in SonarQube after the first sync under **Quality Profiles** > **New way** > **Rules**. Also, Java analysis with the FindBugs rules requires `sonar.java.binaries` to be set in the project.
+:::
+
+:::warning
+When upgrading the Sonar Operator to 3.5.0, update the `SonarQualityProfile` CRD before syncing the `New way` profile, since the older CRD does not have the `spec.parent` field:
+
+```bash
+kubectl apply --server-side --force-conflicts -f https://raw.githubusercontent.com/epam/edp-sonar-operator/v3.5.0/config/crd/bases/edp.epam.com_sonarqualityprofiles.yaml
+```
+:::
 
 ## Configuration SonarQube ci-user without sonar-operator
 

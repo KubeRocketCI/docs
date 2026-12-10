@@ -77,7 +77,7 @@ group carries over to the next:
 | `project` | Inspect registered codebases (applications, libraries, autotests, infrastructures), or build a branch with `project build`. |
 | `deployment` | Inspect CD pipelines (CDPipelines) and their deployed state. |
 | `env` | Inspect environments (Stages): health, sync status, quality gates. |
-| `pipelinerun` | Inspect pipeline run history, or start one with `pipelinerun start`. |
+| `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, or start a run with `pipelinerun start`. |
 | `sca` | Inspect Dependency-Track projects, components, and vulnerability findings. |
 | `sonar` | Inspect SonarQube projects, quality gates, and issues. |
 | `version` | Print the CLI's own version. |
@@ -87,6 +87,11 @@ triggers a Tekton pipeline by name, and `krci project build` (KubeRocketCI 3.16 
 0.15.0 or later), which starts the build pipeline of a project branch like the Portal's **Build**
 button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains the
 Portal's job.
+
+`krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later need
+KubeRocketCI 3.17 or later. Against an earlier Portal, they fail with
+`portal has no endpoint for this command (...); upgrade the portal`. For the changes in their
+output and flags, see [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 Every data-producing command accepts `-o json` in addition to the default table, so the same output a
 person reads at a glance is also what a script or an AI agent can parse without a separate parser.

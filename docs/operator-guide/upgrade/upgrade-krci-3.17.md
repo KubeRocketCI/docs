@@ -26,7 +26,7 @@ import TabItem from '@theme/TabItem';
 </head>
 
 :::important
-Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-5-informational-breaking-changes-and-deprecations) summary before upgrading.
+Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-6-informational-breaking-changes-and-deprecations) summary before upgrading.
 :::
 
 `<namespace>` is the platform namespace (`krci` in the installation guides). The values of Step 2 are `edp-install` values; with [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons), nest them under `edp-install:` in `clusters/core/addons/kuberocketci/values.yaml`.
@@ -82,12 +82,41 @@ The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, g
 - With deduplication enabled in DefectDojo, delete them before the first security scan: otherwise the findings of the new tests are marked as duplicates of theirs, and the portal does not count duplicates.
 - The new tests do not keep the triage of the earlier tests, such as false positives, so triage their findings again.
 
-## Step 5. (Informational) Breaking Changes and Deprecations
+## Step 5. (Required if applicable) Update the krci CLI and PipelineRun Scripts (cli, krci-portal)
 
+Only users of the [krci CLI](../advanced-installation/krci-cli.md) and scripts of the portal REST API need this step.
+
+The 3.17 portal adds the PipelineRun API (API contract 1.1.0): `GET /rest/v1/pipelineruns` finds PipelineRuns, live and archived, `GET /rest/v1/pipelineruns/{name}` reads one with its tasks, steps, and failure cause, and `GET /rest/v1/pipelineruns/{name}/logs` reads the log of a task or a step. `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later send one call of this API each and print its field names. Against a 3.16 portal, they fail with `portal has no endpoint for this command (...); upgrade the portal`, so update krci after the platform upgrade. Earlier krci versions keep working with the 3.17 portal.
+
+krci 0.21.0 changes the `-o json` output and the flags of these commands, with no alias. Update the scripts that read them:
+
+- `prNumber` is `changeNumber`, and `prUrl` is `changeUrl`.
+- `pipelinerun list` prints `{items, nextCursor, archive}` instead of `{pipelineRuns}`, at most 50 runs per call (`--limit`, default 10). To read the next page, pass `nextCursor` to `--cursor`.
+- `pipelinerun get` prints the run with `results`, `tasks`, and `failureCause`. `tasksUnavailable`, `logs`, and the task fields `failedStep`, `exitCode`, `message`, `logs`, and `duration` are removed. `failureCause` covers the failed task that ended first; read the log of another failed task with `krci pipelinerun logs <name> --task <task>`.
+- The `data` of `krci project build` is the PipelineRun object of `pipelinerun get`, without `results`, `tasks`, and `failureCause`, instead of the table row.
+- `branch` of a review run is the target branch of the change, and `--branch` matches it. `targetBranch` and the source branch are removed.
+- `deployment` and `env` of deploy and clean runs are removed from the output; the `--deployment` and `--env` filters stay.
+- `results` of list items and `duration` are removed: `pipelinerun get` gives `results`, a list of `name` and `value` with each value as JSON text, and `startTime` and `completionTime` give the duration. `startTime` is `null` for a run that has not started.
+- `--logs` and `--reason` are removed from `pipelinerun list` and `pipelinerun get`. `krci pipelinerun logs <name> --task <task>` reads the newest lines of the log of a task, or of one step with `--step`: at most 1000 lines and 256 KiB per call, with `--contains` to keep the lines that hold a text.
+- `--pr` and `--branch` of `pipelinerun list` need `--project`.
+
+The portal marks four Tekton Results routes as deprecated in its API document. Their answers do not change in 3.17; move scripts to the replacements:
+
+| Deprecated route | Replacement |
+|:-|:-|
+| `GET /rest/v1/pipeline-runs` | `GET /rest/v1/pipelineruns` |
+| `GET /rest/v1/pipeline-runs/{resultUid}/task-runs` | `GET /rest/v1/pipelineruns/{name}` |
+| `GET /rest/v1/pipeline-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
+| `GET /rest/v1/task-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
+
+## Step 6. (Informational) Breaking Changes and Deprecations
+
+- `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 need the 3.17 portal, rename `prNumber` to `changeNumber` in their JSON output, change the JSON shape of `list`, `get`, and `project build`, and drop `--logs` and `--reason` — see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
+- The Tekton Results routes `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` of the portal REST API are deprecated — see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
 - The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).
 - Every signed-in user of the portal sees all findings of the Product Type — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install).
 
-## Step 6. Upgrade
+## Step 7. Upgrade
 
 <!-- Release-time: confirm the 3.17.0 chart version against edp-install Chart.yaml at the v3.17.0 tag. -->
 
@@ -152,7 +181,7 @@ The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, g
 
 Allow 3-5 minutes for all pods to reach the Running state.
 
-## Step 7. Post-Upgrade Verification
+## Step 8. Post-Upgrade Verification
 
 ```bash title="Verify pods and component versions"
 # All pods should return to Running
@@ -169,3 +198,4 @@ Then verify in the browser and cluster:
 - [ ] **Security** > **Findings** > **Overview** shows the level cards, not `DefectDojo is not connected` (see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install))
 - [ ] The **Runtime security** card on the **Overview** tab of an Environment shows its findings, not `No scan data` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
 - [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
+- [ ] With krci 0.21.0 or later, `krci pipelinerun list --limit 1` lists a run (see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))

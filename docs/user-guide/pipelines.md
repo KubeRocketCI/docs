@@ -62,10 +62,11 @@ The same PipelineRuns can be listed and inspected from a terminal with the [krci
 
 ```bash
 krci pipelinerun list --project <project> --status=failed
-krci pipelinerun get <pipelinerun-name> --reason
+krci pipelinerun get <pipelinerun-name>
+krci pipelinerun logs <pipelinerun-name> --task <task>
 ```
 
-`--reason` on `pipelinerun get` returns the task tree and failure diagnosis directly, without opening the Details or Diagram tab. Add `-o json` to either command to feed the result into a script or an AI agent.
+`pipelinerun get` shows the tasks and steps of a run and, for a failed run, the failed task, the failed step, and the last lines of its log, without opening the Details or Diagram tab. `pipelinerun logs` reads the log of a task, or of one step with `--step`. Add `-o json` to any of these commands to feed the result into a script or an AI agent. These commands need krci 0.21.0 or later.
 
 ## Edit Pipelines/Tasks
 

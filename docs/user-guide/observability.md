@@ -47,19 +47,19 @@ A timeline chart shows when pipelines ran and whether they succeeded or failed. 
 
 The [krci CLI](../operator-guide/advanced-installation/krci-cli.md) does not aggregate metrics the way the Pipeline Metrics dashboard does, but it can pull the same underlying per-run data for a script or an AI agent to summarize on its own schedule.
 
-List the currently failed pipeline runs:
+List the newest failed pipeline runs:
 
 ```bash
 krci pipelinerun list --status=failed
 ```
 
-List the runs for a specific project and branch, as JSON:
+List the runs for a specific project and branch, as JSON. For a review run, the branch is the target branch of the change:
 
-```
-krci pipelinerun list --project <project> --branch <branch> -o json
+```bash
+krci pipelinerun list --project <project> --branch <branch> --limit 50 -o json
 ```
 
-This is useful for building your own success-rate or duration report outside the dashboard, for example in a daily digest script.
+This is useful for building your own success-rate or duration report outside the dashboard, for example in a daily digest script. One call returns at most 50 runs, newest first; pass the `nextCursor` of the output to `--cursor` to read the next page. `startTime` and `completionTime` of each run give its duration. These commands need krci 0.21.0 or later.
 
 ## Related Articles
 

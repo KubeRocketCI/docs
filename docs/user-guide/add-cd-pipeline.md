@@ -37,7 +37,7 @@ In the **Applications** stage:
 
 In the **Pipeline Configuration** stage, specify the following configuration:
 
-1. Enter the deployment name that will be displayed in the Deployments list. The name must be at least two characters long and may contain lowercase letters, numbers, and dashes.
+1. Enter the deployment name that will be displayed in the Deployments list. The name must be 2 to 15 characters long, start with a letter, and contain only lowercase letters, numbers, and dashes. It cannot end with a dash. See [Name Rules](#name-rules).
 
 2. Enter an informative but concise description.
 
@@ -60,8 +60,8 @@ In the **Pipeline Configuration** stage, specify the following configuration:
 Verify the Deployment configuration and click the **Create** button to finish the setup and proceed with configuring the environment.
 
   :::note
-    The namespace created by the environment has the following pattern combination: **[KubeRocketCI namespace]-[environment name]-[stage name]**.
-    Please be aware that the namespace length should not exceed 63 symbols.
+    The default namespace of an Environment is **[KubeRocketCI namespace]-[deployment name]-[environment name]**.
+    A namespace name must not exceed 63 characters.
   :::
 
 ## Create Environment
@@ -77,8 +77,8 @@ Environments are created the following way:
 2. On the **Configure Environment** tab of the **Create Environment** dialog, fill in the following fields:
 
   * **Cluster** - Choose the cluster to deploy the stage in;
-  * **Environment name** - Enter the Environment name;
-  * **Deploy Namespace** - Specify the Kubernetes namespace where the resources will be deployed in. By default, this field is pre-populated automatically but keep in mind that the namespace name must be no longer than 63 symbols. On Kubernetes with `tenancyEngine: none`, or on a remote cluster, a namespace that already exists must have the label `app.edp.epam.com/tenant=<platform-namespace>` (see [Environment Creation Issues](../operator-guide/troubleshooting/environment-creation.md));
+  * **Environment name** - Enter the Environment name: 2 to 10 characters, starting with a letter, with only lowercase letters, numbers, and dashes, and not ending with a dash. See [Name Rules](#name-rules);
+  * **Deploy Namespace** - Specify the Kubernetes namespace where the resources will be deployed in. The default is `<platform namespace>-<deployment name>-<environment name>`. The namespace name must not exceed 63 characters. On Kubernetes with `tenancyEngine: none`, or on a remote cluster, a namespace that already exists must have the label `app.edp.epam.com/tenant=<platform-namespace>` (see [Environment Creation Issues](../operator-guide/troubleshooting/environment-creation.md));
   * **Description** - Enter the description for this stage;
 
 3. Click **Continue**.
@@ -113,6 +113,25 @@ On the **Add quality gates** tab, you define the quality control for the Deploym
 ### Review and Create
 
 Verify the specified parameters and click the **Create environment** button to start the provisioning of the pipeline.
+
+## Name Rules
+
+A Deployment is a `CDPipeline` resource, and an Environment is a `Stage` resource. The Kubernetes API server applies these rules to each new resource, also to a resource created with `kubectl` or GitOps:
+
+| Field | Rule |
+|:-|:-|
+| `CDPipeline` `metadata.name` (Deployment name) | DNS label, 2 to 60 characters |
+| `CDPipeline` `spec.name` | Equal to `metadata.name` |
+| `Stage` `spec.name` (Environment name) | DNS label |
+| `Stage` `<spec.cdPipeline>-<spec.name>` | At most 63 characters |
+
+A DNS label contains only lowercase letters, numbers, and dashes, and starts and ends with a letter or number. It cannot contain a dot.
+
+The longest Environment name is 62 characters minus the length of the Deployment name. For example, a Deployment name of 15 characters allows an Environment name of up to 47 characters.
+
+The portal names the `Stage` resource `<deployment name>-<environment name>`. The portal wizards are stricter than the API server: a Deployment name has at most 15 characters, and an Environment name at most 10.
+
+The API server applies the rules when a resource is created. A resource created before KubeRocketCI 3.17 that breaks a rule stays valid, and you can still edit it.
 
 ## Related Articles
 

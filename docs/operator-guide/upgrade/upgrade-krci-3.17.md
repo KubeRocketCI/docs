@@ -26,7 +26,7 @@ import TabItem from '@theme/TabItem';
 </head>
 
 :::important
-Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-6-informational-breaking-changes-and-deprecations) summary before upgrading.
+Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-7-informational-breaking-changes-and-deprecations) summary before upgrading.
 :::
 
 `<namespace>` is the platform namespace (`krci` in the installation guides). The values of Step 2 are `edp-install` values; with [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons), nest them under `edp-install:` in `clusters/core/addons/kuberocketci/values.yaml`.
@@ -68,7 +68,37 @@ With edp-cluster-add-ons, the `krci-security-operator` add-on pins the chart ver
 
 The first pass of the operator after the upgrade uploads every runtime test once.
 
-## Step 4. (Informational) Code and Image Findings of Earlier Scans (edp-tekton)
+## Step 4. (Required) Apply the CDPipeline and Stage CRDs (edp-cd-pipeline-operator)
+
+The 3.17 `CDPipeline` and `Stage` CRDs add name rules. The API server refuses a new Deployment or Environment with a name that breaks them:
+
+- `CDPipeline` `metadata.name` (Deployment name): a DNS label of at most 60 characters.
+- `CDPipeline` `spec.name`: equal to `metadata.name`.
+- `Stage` `spec.name` (Environment name): a DNS label.
+- `Stage` `<spec.cdPipeline>-<spec.name>`: at most 63 characters.
+
+A DNS label contains only lowercase letters, numbers, and dashes, and starts and ends with a letter or number. See [Name Rules](../../user-guide/add-cd-pipeline.md#name-rules).
+
+The portal wizards already apply stricter rules. The new rules affect only resources created with `kubectl` or GitOps:
+
+- A name with a dot, such as Deployment `demo.v2` or Environment `qa.1`, is refused. In 3.16, such a resource works with a deploy namespace typed by hand.
+- The other names that the rules refuse are accepted in 3.16, but fail later: the operator or the deploy runs cannot write the labels and names that contain them.
+
+Existing `CDPipeline` and `Stage` resources stay valid, and you can still edit them. Before the upgrade, rename the Deployments and Environments that break the rules in the manifests of your GitOps repositories, so that a new cluster can create them.
+
+With edp-cluster-add-ons, Argo CD applies the new CRDs with the chart. With Helm, `helm upgrade` does not update the CRDs of an existing release. After [Step 8](#step-8-upgrade), apply them:
+
+<!-- Release-time: confirm that edp-install pins an edp-cd-pipeline-operator version with the name rules at v3.17.0. -->
+
+```bash title="Apply the CDPipeline and Stage CRDs"
+# <version> is the cd-pipeline-operator version in the dependencies of edp-install 3.17.0
+helm show chart epamedp/edp-install --version 3.17.0
+
+kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v<version>/deploy-templates/crds/v2.edp.epam.com_cdpipelines.yaml
+kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v<version>/deploy-templates/crds/v2.edp.epam.com_stages.yaml
+```
+
+## Step 5. (Informational) Code and Image Findings of Earlier Scans (edp-tekton)
 
 <!-- Release-time: confirm that edp-install pins edp-tekton 0.30.0 or later and krci-portal 0.11.0 or later at v3.17.0. -->
 
@@ -82,7 +112,7 @@ The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, g
 - With deduplication enabled in DefectDojo, delete them before the first security scan: otherwise the findings of the new tests are marked as duplicates of theirs, and the portal does not count duplicates.
 - The new tests do not keep the triage of the earlier tests, such as false positives, so triage their findings again.
 
-## Step 5. (Required if applicable) Update the krci CLI and PipelineRun Scripts (cli, krci-portal)
+## Step 6. (Required if applicable) Update the krci CLI and PipelineRun Scripts (cli, krci-portal)
 
 Only users of the [krci CLI](../advanced-installation/krci-cli.md) and scripts of the portal REST API need this step.
 
@@ -109,14 +139,15 @@ The portal marks four Tekton Results routes as deprecated in its API document. T
 | `GET /rest/v1/pipeline-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
 | `GET /rest/v1/task-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
 
-## Step 6. (Informational) Breaking Changes and Deprecations
+## Step 7. (Informational) Breaking Changes and Deprecations
 
-- `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 need the 3.17 portal, rename `prNumber` to `changeNumber` in their JSON output, change the JSON shape of `list`, `get`, and `project build`, and drop `--logs` and `--reason` — see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
-- The Tekton Results routes `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` of the portal REST API are deprecated — see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
+- The API server refuses a new Deployment or Environment with a name that breaks the name rules, such as a name with a dot. Existing resources stay valid and editable — see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator).
+- `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 need the 3.17 portal, rename `prNumber` to `changeNumber` in their JSON output, change the JSON shape of `list`, `get`, and `project build`, and drop `--logs` and `--reason` — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
+- The Tekton Results routes `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` of the portal REST API are deprecated — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
 - The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).
 - Every signed-in user of the portal sees all findings of the Product Type — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install).
 
-## Step 7. Upgrade
+## Step 8. Upgrade
 
 <!-- Release-time: confirm the 3.17.0 chart version against edp-install Chart.yaml at the v3.17.0 tag. -->
 
@@ -181,7 +212,7 @@ The portal marks four Tekton Results routes as deprecated in its API document. T
 
 Allow 3-5 minutes for all pods to reach the Running state.
 
-## Step 8. Post-Upgrade Verification
+## Step 9. Post-Upgrade Verification
 
 ```bash title="Verify pods and component versions"
 # All pods should return to Running
@@ -198,4 +229,5 @@ Then verify in the browser and cluster:
 - [ ] **Security** > **Findings** > **Overview** shows the level cards, not `DefectDojo is not connected` (see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install))
 - [ ] The **Runtime security** card on the **Overview** tab of an Environment shows its findings, not `No scan data` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
 - [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
-- [ ] With krci 0.21.0 or later, `krci pipelinerun list --limit 1` lists a run (see [Step 5](#step-5-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))
+- [ ] `kubectl get crd cdpipelines.v2.edp.epam.com -o yaml | grep 'must be a DNS label'` shows `metadata.name must be a DNS label` (see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator))
+- [ ] With krci 0.21.0 or later, `krci pipelinerun list --limit 1` lists a run (see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))

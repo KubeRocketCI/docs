@@ -75,8 +75,10 @@ The same Projects list is available from a terminal with the [krci CLI](../opera
 List the existing libraries:
 
 ```bash
-krci project list -o json | jq -r '.[] | select(.type == "library") | .name'
+krci project list --type library -o json | jq -r '.items[].name'
 ```
+
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
 
 Get the details of a specific library:
 

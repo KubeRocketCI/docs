@@ -75,23 +75,36 @@ group carries over to the next:
 |:-|:-|
 | `auth` | Log in, check session status, log out. |
 | `project` | Inspect registered codebases (applications, libraries, autotests, infrastructures), or build a branch with `project build`. |
+| `branch` | Inspect the branches of a project. |
 | `deployment` | Inspect CD pipelines (CDPipelines) and their deployed state. |
 | `env` | Inspect environments (Stages): health, sync status, quality gates. |
-| `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, or start a run with `pipelinerun start`. |
+| `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, start a run with `pipelinerun start`, or stop runs with `pipelinerun stop`. |
 | `sca` | Inspect Dependency-Track projects, components, and vulnerability findings. |
 | `sonar` | Inspect SonarQube projects, quality gates, and issues. |
 | `version` | Print the CLI's own version. |
 
 Almost every command in the CLI is read-only. The exceptions are `krci pipelinerun start`, which
-triggers a Tekton pipeline by name, and `krci project build` (KubeRocketCI 3.16 or later and krci
-0.15.0 or later), which starts the build pipeline of a project branch like the Portal's **Build**
-button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains the
-Portal's job.
+triggers a Tekton pipeline by name, `krci pipelinerun stop`, which stops pipeline runs, and
+`krci project build`, which starts the build pipeline of a project branch like the Portal's
+**Build** button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains
+the Portal's job.
 
-`krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later need
-KubeRocketCI 3.17 or later. Against an earlier Portal, they fail with
-`portal has no endpoint for this command (...); upgrade the portal`. For the changes in their
-output and flags, see [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
+krci 0.22.0 uses Portal API contract 2.6.0 of KubeRocketCI 3.17. With krci 0.22.0 or later,
+these commands need KubeRocketCI 3.17 or later and fail on an earlier platform
+(`pipelinerun list`, `get`, `logs`, and `project build` already with krci 0.21.0):
+
+- `krci project list`, `get`, `build`
+- `krci branch list`, `get`
+- `krci deployment list`, `get`
+- `krci env list`, `get`
+- `krci pipelinerun list`, `get`, `logs`, `start`
+- `krci auth status` with `KRCI_TOKEN`
+
+On an earlier platform, `krci pipelinerun start` creates the run before it fails.
+`krci pipelinerun stop` needs KubeRocketCI 3.16 or later. `krci project deployments`,
+`project versions`, `env projects`, `env pods`, `env events`, `sonar`, and `sca` also work with
+KubeRocketCI 3.15 and 3.16. For the changes in output and flags, see
+[Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 Every data-producing command accepts `-o json` in addition to the default table, so the same output a
 person reads at a glance is also what a script or an AI agent can parse without a separate parser.

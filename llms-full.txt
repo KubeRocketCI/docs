@@ -2482,23 +2482,36 @@ group carries over to the next:
 |:-|:-|
 | `auth` | Log in, check session status, log out. |
 | `project` | Inspect registered codebases (applications, libraries, autotests, infrastructures), or build a branch with `project build`. |
+| `branch` | Inspect the branches of a project. |
 | `deployment` | Inspect CD pipelines (CDPipelines) and their deployed state. |
 | `env` | Inspect environments (Stages): health, sync status, quality gates. |
-| `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, or start a run with `pipelinerun start`. |
+| `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, start a run with `pipelinerun start`, or stop runs with `pipelinerun stop`. |
 | `sca` | Inspect Dependency-Track projects, components, and vulnerability findings. |
 | `sonar` | Inspect SonarQube projects, quality gates, and issues. |
 | `version` | Print the CLI's own version. |
 
 Almost every command in the CLI is read-only. The exceptions are `krci pipelinerun start`, which
-triggers a Tekton pipeline by name, and `krci project build` (KubeRocketCI 3.16 or later and krci
-0.15.0 or later), which starts the build pipeline of a project branch like the Portal's **Build**
-button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains the
-Portal's job.
+triggers a Tekton pipeline by name, `krci pipelinerun stop`, which stops pipeline runs, and
+`krci project build`, which starts the build pipeline of a project branch like the Portal's
+**Build** button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains
+the Portal's job.
 
-`krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later need
-KubeRocketCI 3.17 or later. Against an earlier Portal, they fail with
-`portal has no endpoint for this command (...); upgrade the portal`. For the changes in their
-output and flags, see [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
+krci 0.22.0 uses Portal API contract 2.6.0 of KubeRocketCI 3.17. With krci 0.22.0 or later,
+these commands need KubeRocketCI 3.17 or later and fail on an earlier platform
+(`pipelinerun list`, `get`, `logs`, and `project build` already with krci 0.21.0):
+
+- `krci project list`, `get`, `build`
+- `krci branch list`, `get`
+- `krci deployment list`, `get`
+- `krci env list`, `get`
+- `krci pipelinerun list`, `get`, `logs`, `start`
+- `krci auth status` with `KRCI_TOKEN`
+
+On an earlier platform, `krci pipelinerun start` creates the run before it fails.
+`krci pipelinerun stop` needs KubeRocketCI 3.16 or later. `krci project deployments`,
+`project versions`, `env projects`, `env pods`, `env events`, `sonar`, and `sca` also work with
+KubeRocketCI 3.15 and 3.16. For the changes in output and flags, see
+[Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 Every data-producing command accepts `-o json` in addition to the default table, so the same output a
 person reads at a glance is also what a script or an AI agent can parse without a separate parser.
@@ -27996,7 +28009,7 @@ The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, g
 
 Only users of the [krci CLI](../advanced-installation/krci-cli.md) and scripts of the portal REST API need this step.
 
-The 3.17 portal adds the PipelineRun API (API contract 1.1.0): `GET /rest/v1/pipelineruns` finds PipelineRuns, live and archived, `GET /rest/v1/pipelineruns/{name}` reads one with its tasks, steps, and failure cause, and `GET /rest/v1/pipelineruns/{name}/logs` reads the log of a task or a step. `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later send one call of this API each and print its field names. Against a 3.16 portal, they fail with `portal has no endpoint for this command (...); upgrade the portal`, so update krci after the platform upgrade. Earlier krci versions keep working with the 3.17 portal.
+The 3.17 portal serves API contract 2.6.0. It adds the PipelineRun API: `GET /rest/v1/pipelineruns` finds PipelineRuns, live and archived, `GET /rest/v1/pipelineruns/{name}` reads one with its tasks, steps, and failure cause, and `GET /rest/v1/pipelineruns/{name}/logs` reads the log of a task or a step. `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later send one call of this API each and print its field names. They fail on a 3.16 portal, so update krci after the platform upgrade. Earlier krci versions keep working with the 3.17 portal.
 
 krci 0.21.0 changes the `-o json` output and the flags of these commands, with no alias. Update the scripts that read them:
 
@@ -28009,6 +28022,20 @@ krci 0.21.0 changes the `-o json` output and the flags of these commands, with n
 - `results` of list items and `duration` are removed: `pipelinerun get` gives `results`, a list of `name` and `value` with each value as JSON text, and `startTime` and `completionTime` give the duration. `startTime` is `null` for a run that has not started.
 - `--logs` and `--reason` are removed from `pipelinerun list` and `pipelinerun get`. `krci pipelinerun logs <name> --task <task>` reads the newest lines of the log of a task, or of one step with `--step`: at most 1000 lines and 256 KiB per call, with `--contains` to keep the lines that hold a text.
 - `--pr` and `--branch` of `pipelinerun list` need `--project`.
+
+krci 0.22.0 reads projects, branches, Deployments, and Environments through the Projects, Branches, Deployments, and Environments routes of the 3.17 portal. With it, `krci project list`, `get`, `build`, `krci branch list`, `get`, `krci deployment list`, `get`, `krci env list`, `get`, `krci pipelinerun list`, `get`, `logs`, `start`, and `krci auth status` with `KRCI_TOKEN` fail on a 3.16 portal. `pipelinerun start` creates the run before it fails. krci 0.22.0 changes the `-o json` output and the flags of `project`, `deployment`, `env`, and `pipelinerun start`, with no alias, and adds commands and a global flag:
+
+- `project list` prints `{items, nextCursor}` instead of an array: one page, 50 projects by default (`--limit`, 1 to 100). To read the next page, pass `nextCursor` to `--cursor`. `--type` and `--search` filter the list. `branch list`, `deployment list`, and `env list` page the same way.
+- `env get` no longer has `projects`, the Argo CD state of the applications of an Environment. `krci env projects <deployment> <env>` prints it as `{schemaVersion, data: {projects}}`.
+- `env list` needs the Deployment as an argument, `krci env list <deployment>`, and lists its Environments only; `--deployment` and `--cluster` are removed. To list every Environment, run it for each Deployment of `krci deployment list`.
+- `env list` and `env get` print the API answer without the `schemaVersion` and `data` envelope. `env` is `name`, and the `infrastructure` fields are at the top level. `env projects`, `env pods`, and `env events` keep the envelope.
+- In `deployment list` and `get`, `applications` is `projects`, `stages` is `environments`, a list of Environment names in promotion order, and `detailedMessage` is `message`. `deployment get` no longer has the Environment fields; `env get` reads them.
+- `pipelinerun start` prints the PipelineRun object of `pipelinerun get`, without `results`, `tasks`, and `failureCause`, as `project build` does. `pr`, `started`, and `duration` are removed.
+- An error answer of the portal with a reason shows the portal message as is, on stderr and in the `-o json` error output: `project "<name>" not found` is `The namespace <namespace> has no Project <name>.`
+- New commands: `krci branch list <project>`, `krci branch get <project> <branch>`, and `krci pipelinerun stop <name>...`. `pipelinerun stop` also works with a 3.16 portal.
+- The global flag `--namespace` (`-n`) sets the namespace of a command. It takes precedence over `KRCI_NAMESPACE`, which takes precedence over `namespace` in `~/.config/krci/config.yaml`. A configured namespace that is not a valid namespace name fails before the first portal call.
+
+For the other renamed, removed, and added fields of `project`, `deployment`, and `env`, see the [krci changelog](https://github.com/KubeRocketCI/cli/blob/main/CHANGELOG.md).
 
 The portal marks four Tekton Results routes as deprecated in its API document. Their answers do not change in 3.17; move scripts to the replacements:
 
@@ -28023,6 +28050,7 @@ The portal marks four Tekton Results routes as deprecated in its API document. T
 
 - The API server refuses a new Deployment or Environment with a name that breaks the name rules, such as a name with a dot. Existing resources stay valid and editable — see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator).
 - `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 need the 3.17 portal, rename `prNumber` to `changeNumber` in their JSON output, change the JSON shape of `list`, `get`, and `project build`, and drop `--logs` and `--reason` — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
+- krci 0.22.0 needs the 3.17 portal for more commands, prints one page of `project list` as `{items, nextCursor}`, moves the applications of an Environment from `env get` to `env projects`, and renames fields of `deployment` and `env` — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
 - The Tekton Results routes `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` of the portal REST API are deprecated — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
 - The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).
 - Every signed-in user of the portal sees all findings of the Product Type — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install).
@@ -28111,6 +28139,7 @@ Then verify in the browser and cluster:
 - [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
 - [ ] `kubectl get crd cdpipelines.v2.edp.epam.com -o yaml | grep 'must be a DNS label'` shows `metadata.name must be a DNS label` (see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator))
 - [ ] With krci 0.21.0 or later, `krci pipelinerun list --limit 1` lists a run (see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))
+- [ ] With krci 0.22.0 or later, `krci project list --limit 1` lists a project (see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))
 
 ---
 
@@ -33392,8 +33421,10 @@ The same Projects list is available from a terminal with the [krci CLI](../opera
 List the existing applications:
 
 ```bash
-krci project list -o json | jq -r '.[] | select(.type == "application") | .name'
+krci project list --type application -o json | jq -r '.items[].name'
 ```
+
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
 
 Get the details of a specific application:
 
@@ -33705,8 +33736,10 @@ The same Projects list is available from a terminal with the [krci CLI](../opera
 List the existing autotests:
 
 ```bash
-krci project list -o json | jq -r '.[] | select(.type == "autotest") | .name'
+krci project list --type autotest -o json | jq -r '.items[].name'
 ```
+
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
 
 Get the details of a specific autotest:
 
@@ -34781,8 +34814,10 @@ The same Projects list is available from a terminal with the [krci CLI](../opera
 List the existing infrastructures:
 
 ```bash
-krci project list -o json | jq -r '.[] | select(.type == "infrastructure") | .name'
+krci project list --type infrastructure -o json | jq -r '.items[].name'
 ```
+
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
 
 Get the details of a specific infrastructure:
 
@@ -34873,8 +34908,10 @@ The same Projects list is available from a terminal with the [krci CLI](../opera
 List the existing libraries:
 
 ```bash
-krci project list -o json | jq -r '.[] | select(.type == "library") | .name'
+krci project list --type library -o json | jq -r '.items[].name'
 ```
+
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
 
 Get the details of a specific library:
 
@@ -35371,7 +35408,13 @@ Get the details of a specific environment within a deployment:
 krci env get <deployment-name> <environment-name>
 ```
 
-`deployment list` mirrors the health and sync status shown in the Deployments list, and `env get` mirrors the Environment details view, including which applications are deployed there and their status.
+List the applications of a deployment with their Argo CD health and sync status in an environment (krci 0.22.0 or later):
+
+```
+krci env projects <deployment-name> <environment-name>
+```
+
+`deployment list` shows the applications, environments, and status of each deployment. `env get` shows the cluster, namespace, pipelines, and quality gates of an environment.
 
 ## Related Articles
 

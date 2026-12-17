@@ -48,7 +48,7 @@ Before proceeding with this use case, ensure the following prerequisites are met
 The first step in creating and using custom Tekton pipelines is to set up a Tekton library in KubeRocketCI. This library acts as a central repository for storing and managing custom Tekton tasks, pipelines, and trigger templates.
 
 :::note
-The Tekton library template can be found in the [helm-helm-pipeline](https://github.com/epmd-edp/helm-helm-pipeline) repository.
+The Tekton library template can be found in the [helm-helm-pipeline](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline) repository.
 :::
 
 To create a Tekton library, follow these steps:

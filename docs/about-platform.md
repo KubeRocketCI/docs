@@ -37,20 +37,15 @@ The platform consists of the following blocks:
   |:-|:-:|:-:|:-:|:-:|:-:|
   |Java|Java 17, Java 21, Java 25|Gradle, Maven|:white_check_mark:|:white_check_mark:|:white_check_mark:|
   |Python|Python 3.8, FastAPI, Flask|Python|:white_check_mark:|:white_check_mark:||
-  |C#|.Net 3.1, .Net 6.0|.Net|:white_check_mark:|:white_check_mark:||
+  |C#|.Net 10.0|.Net|:white_check_mark:|:white_check_mark:||
   |C|None|Make,CMake|:white_check_mark:|||
   |C++|None|Make,CMake|:white_check_mark:|||
-  |Go|Beego, Gin, Operator SDK|Go|:white_check_mark:|||
+  |Go|Gin, Operator SDK|Go|:white_check_mark:|||
   |JavaScript|React, Vue, Angular, Express, Next.js, Antora|NPM, PNPM|:white_check_mark:|:white_check_mark:||
   |HCL|Terraform|Terraform||:white_check_mark:||
   |Helm|Helm, Pipeline|Helm||:white_check_mark:||
-  |Groovy|Codenarc|Codenarc||:white_check_mark:||
   |Rego|OPA|OPA||:white_check_mark:||
   |Container|Docker|Kaniko||:white_check_mark:||
-
-:::note
-As of KubeRocketCI version 3.12, Java 8 and Java 11 frameworks have been deprecated.
-:::
 
 - [Portal UI](./user-guide/index.md) as the browser-based entry point
 - [krci CLI](./operator-guide/advanced-installation/krci-cli.md) as the terminal-based entry point to the same platform state

@@ -32,7 +32,7 @@ Under the hood, Infrastructure codebase type, namely Terraform, looks quite simi
 7. [Tfsec](https://github.com/aquasecurity/tfsec) - another security-focused validation step using the `tfsec` command. Tfsec is a security scanner for Terraform templates that detects potential security issues and insecure configurations in the Terraform code.
 
 :::note
-  The commands and their attributes are displayed in the [**.pre-commit-config.yaml**](https://github.com/epmd-edp/hcl-terraform-terraform/blob/master/.pre-commit-config.yaml) file.
+  The commands and their attributes are displayed in the [**.pre-commit-config.yaml**](https://github.com/KubeRocketCI/tmpl-hcl-terraform-terraform/blob/master/.pre-commit-config.yaml) file.
 :::
 
 To learn more about how to operate with **Infrastructure** codebase type, read the [Add Infrastructure](../../user-guide/add-infrastructure.md) and [Manage Infrastructures](../../user-guide/infrastructure.md) pages.

@@ -39,7 +39,7 @@ Choose one of the strategies and click **Continue**:
 
 * **Create** – creates a sample Project on the pattern in accordance with an application language, a build tool, and a framework. This strategy is recommended for projects that start developing their applications from scratch.
 
-* **Import** - allows using existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `epmd-edp/python-python-flask`.
+* **Import** - allows using existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `KubeRocketCI/tmpl-python-python-flask`.
 
 * **Clone** – clones the indicated repository into KubeRocketCI. While cloning the existing repository, it is required to fill in the **Repository URL** field and specify the credentials if needed:
 
@@ -65,11 +65,11 @@ Specify the application language and versioning properties:
 
   * **Code Language** - defines the code language with its supported frameworks:
 
-    * Java – selecting a specific Java version (17, 21, and 25 are available; Java 8 and 11 have been deprecated starting from KubeRocketCI version 3.12).
+    * Java – selecting a specific Java version (17, 21, and 25 are available).
     * JavaScript - selecting JavaScript allows using React, Vue, Angular, Express, Next.js and Antora frameworks.
     * Python - selecting Python allows using the Python v.3.8, FastAPI, Flask frameworks.
-    * Go - selecting Go allows using the Beego, Gin and Operator SDK frameworks.
-    * C# - selecting C# allows using the .Net v.3.1 and .Net v.6.0 frameworks.
+    * Go - selecting Go allows using the Gin and Operator SDK frameworks.
+    * C# - selecting C# allows using the .Net v.10.0 framework.
     * Helm - selecting Helm allows using the Helm framework.
     * Other - selecting Other allows extending the default code languages when creating a codebase with the clone/import strategy.
 
@@ -90,10 +90,6 @@ Specify the application language and versioning properties:
       :::note
         The **Select Build Tool** field disposes of the default tools and can be changed in accordance with the selected code language.
       :::
-
-:::info
-  Tekton pipelines offer built-in support for Java Maven Multi-Module projects. These pipelines are capable of recognizing Java deployable modules based on the information in the **pom.xml** file and performing relevant deployment actions. It's important to note that although the Dockerfile is typically located in the root directory, Kaniko, the tool used for building container images, uses the targets folder within the deployable module's context. For a clear illustration of a Multi-Module project structure, please refer to this [example](https://github.com/epmd-edp/java-maven-java17-multimodule.git) on GitHub, which showcases a commonly used structure for Java Maven Multi-Module projects.
-:::
 
 * **Codebase versioning type** - defines how will the application tag be changed once the new image version is built. There are two versioning types:
   * **default**: Using the `default` versioning type, in order to specify the version of the current artifacts, images, and tags in the Version Control System, a developer should navigate to the corresponding file and change the version **manually**.

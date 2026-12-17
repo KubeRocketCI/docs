@@ -40,20 +40,15 @@ The platform consists of the following blocks:
   |:-|:-:|:-:|:-:|:-:|:-:|
   |Java|Java 17, Java 21, Java 25|Gradle, Maven|:white_check_mark:|:white_check_mark:|:white_check_mark:|
   |Python|Python 3.8, FastAPI, Flask|Python|:white_check_mark:|:white_check_mark:||
-  |C#|.Net 3.1, .Net 6.0|.Net|:white_check_mark:|:white_check_mark:||
+  |C#|.Net 10.0|.Net|:white_check_mark:|:white_check_mark:||
   |C|None|Make,CMake|:white_check_mark:|||
   |C++|None|Make,CMake|:white_check_mark:|||
-  |Go|Beego, Gin, Operator SDK|Go|:white_check_mark:|||
+  |Go|Gin, Operator SDK|Go|:white_check_mark:|||
   |JavaScript|React, Vue, Angular, Express, Next.js, Antora|NPM, PNPM|:white_check_mark:|:white_check_mark:||
   |HCL|Terraform|Terraform||:white_check_mark:||
   |Helm|Helm, Pipeline|Helm||:white_check_mark:||
-  |Groovy|Codenarc|Codenarc||:white_check_mark:||
   |Rego|OPA|OPA||:white_check_mark:||
   |Container|Docker|Kaniko||:white_check_mark:||
-
-:::note
-As of KubeRocketCI version 3.12, Java 8 and Java 11 frameworks have been deprecated.
-:::
 
 - [Portal UI](./user-guide/index.md) as the browser-based entry point
 - [krci CLI](./operator-guide/advanced-installation/krci-cli.md) as the terminal-based entry point to the same platform state
@@ -3792,7 +3787,7 @@ The table below displays the supported registries and the languages they corresp
 |------------|:-------------------------------------------------------:|:------------------:|:-----------------------------------------:|:-----------------------------------------:|
 | Java|Java 17Java 21Java 25|MavenGradle| NexusGitlabGitHubAzure DevOps | NexusGitlabGitHubAzure DevOps|
 | Python|Python 3.11FastAPIFlask|Python|NexusGitlabAzure DevOps|NexusGitlabAzure DevOps|
-| C#|.Net 3.1.Net 6.0|.Net|No proxy is used for this language.|NexusGitlabGitHubAzure DevOps|
+| C#|.Net 10.0|.Net|No proxy is used for this language.|NexusGitlabGitHubAzure DevOps|
 | JavaScript | ReactVueAngularExpressNext.jsAntora |NPMPNPM| NexusGitlabGitHubAzure DevOps | NexusGitlabGitHubAzure DevOps |
 
 ## Proxy Package Registry Configuration
@@ -8126,7 +8121,7 @@ Under the hood, Infrastructure codebase type, namely Terraform, looks quite simi
 7. [Tfsec](https://github.com/aquasecurity/tfsec) - another security-focused validation step using the `tfsec` command. Tfsec is a security scanner for Terraform templates that detects potential security issues and insecure configurations in the Terraform code.
 
 :::note
-  The commands and their attributes are displayed in the [**.pre-commit-config.yaml**](https://github.com/epmd-edp/hcl-terraform-terraform/blob/master/.pre-commit-config.yaml) file.
+  The commands and their attributes are displayed in the [**.pre-commit-config.yaml**](https://github.com/KubeRocketCI/tmpl-hcl-terraform-terraform/blob/master/.pre-commit-config.yaml) file.
 :::
 
 To learn more about how to operate with **Infrastructure** codebase type, read the [Add Infrastructure](../../user-guide/add-infrastructure.md) and [Manage Infrastructures](../../user-guide/infrastructure.md) pages.
@@ -30085,7 +30080,7 @@ Before proceeding with this use case, ensure the following prerequisites are met
 The first step in creating and using custom Tekton pipelines is to set up a Tekton library in KubeRocketCI. This library acts as a central repository for storing and managing custom Tekton tasks, pipelines, and trigger templates.
 
 :::note
-The Tekton library template can be found in the [helm-helm-pipeline](https://github.com/epmd-edp/helm-helm-pipeline) repository.
+The Tekton library template can be found in the [helm-helm-pipeline](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline) repository.
 :::
 
 To create a Tekton library, follow these steps:
@@ -31350,7 +31345,7 @@ To streamline the process of implementing custom logic within the KubeRocketCI p
 
 6. In the **Git & project info** tab, define the following values and click the **Continue** button:
 
-    - Repository URL: `https://github.com/epmd-edp/go-go-beego.git`
+    - Repository URL: `https://github.com/KubeRocketCI/tmpl-go-go-gin.git`
     - Git Server: select the available GitHub server
     - Owner: `github_account_name`
     - Repository name: `tekton-hello-world`
@@ -31418,7 +31413,7 @@ KubeRocketCI allows for the creation of custom Tekton libraries to address speci
     ![Create Library](../assets/use-cases/tekton-custom/tekton-custom06.png "Create Library")
   
     :::note
-      The KubeRocketCI `Create` strategy will automatically pull the code for the Tekton Helm application from [the template](https://github.com/epmd-edp/helm-helm-pipeline.git).
+      The KubeRocketCI `Create` strategy will automatically pull the code for the Tekton Helm application from [the template](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline.git).
     :::
 
 3. In the **Git & project info** tab, define the following values and click the **Continue** button:
@@ -31534,7 +31529,7 @@ Now that the Tekton Helm library is created, it is time to clone, modify and the
 5. Modify and add tasks or pipelines.
 
     Consider the scenario where it's necessary to incorporate the `helm-lint` task into the review pipeline.
-    To achieve this, set the `metadata.name` field to `github-shell-go-app-review` and append the following code snippet to the `templates/pipelines/github-review.yaml` file, specifically below the `hello-world` task, located here: [github-review.yaml](https://github.com/epmd-edp/helm-helm-pipeline/blob/master/templates/pipelines/github-review.yaml#L114):
+    To achieve this, set the `metadata.name` field to `github-shell-go-app-review` and append the following code snippet to the `templates/pipelines/github-review.yaml` file, specifically below the `hello-world` task, located here: [github-review.yaml](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline/blob/master/templates/pipelines/github-review.yaml#L114):
 
     ```yaml
     apiVersion: tekton.dev/v1
@@ -31754,7 +31749,7 @@ Choose one of the strategies and click **Continue**:
 
 * **Create** – creates a sample Project on the pattern in accordance with an application language, a build tool, and a framework. This strategy is recommended for projects that start developing their applications from scratch.
 
-* **Import** - allows using existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `epmd-edp/python-python-flask`.
+* **Import** - allows using existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `KubeRocketCI/tmpl-python-python-flask`.
 
 * **Clone** – clones the indicated repository into KubeRocketCI. While cloning the existing repository, it is required to fill in the **Repository URL** field and specify the credentials if needed:
 
@@ -31779,11 +31774,11 @@ Specify the application language and versioning properties:
 
   * **Code Language** - defines the code language with its supported frameworks:
 
-    * Java – selecting a specific Java version (17, 21, and 25 are available; Java 8 and 11 have been deprecated starting from KubeRocketCI version 3.12).
+    * Java – selecting a specific Java version (17, 21, and 25 are available).
     * JavaScript - selecting JavaScript allows using React, Vue, Angular, Express, Next.js and Antora frameworks.
     * Python - selecting Python allows using the Python v.3.8, FastAPI, Flask frameworks.
-    * Go - selecting Go allows using the Beego, Gin and Operator SDK frameworks.
-    * C# - selecting C# allows using the .Net v.3.1 and .Net v.6.0 frameworks.
+    * Go - selecting Go allows using the Gin and Operator SDK frameworks.
+    * C# - selecting C# allows using the .Net v.10.0 framework.
     * Helm - selecting Helm allows using the Helm framework.
     * Other - selecting Other allows extending the default code languages when creating a codebase with the clone/import strategy.
 
@@ -31804,10 +31799,6 @@ Specify the application language and versioning properties:
       :::note
         The **Select Build Tool** field disposes of the default tools and can be changed in accordance with the selected code language.
       :::
-
-:::info
-  Tekton pipelines offer built-in support for Java Maven Multi-Module projects. These pipelines are capable of recognizing Java deployable modules based on the information in the **pom.xml** file and performing relevant deployment actions. It's important to note that although the Dockerfile is typically located in the root directory, Kaniko, the tool used for building container images, uses the targets folder within the deployable module's context. For a clear illustration of a Multi-Module project structure, please refer to this [example](https://github.com/epmd-edp/java-maven-java17-multimodule.git) on GitHub, which showcases a commonly used structure for Java Maven Multi-Module projects.
-:::
 
 * **Codebase versioning type** - defines how will the application tag be changed once the new image version is built. There are two versioning types:
   * **default**: Using the `default` versioning type, in order to specify the version of the current artifacts, images, and tags in the Version Control System, a developer should navigate to the corresponding file and change the version **manually**.
@@ -32723,7 +32714,7 @@ Choose one of the strategies and click **Continue**:
 
 * **Create** – creates a sample Project on the pattern in accordance with a library language, a build tool, and a framework. This strategy is recommended for projects that start developing their libraries from scratch.
 
-* **Import** – allows using an existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `epmd-edp/python-python-flask`.
+* **Import** – allows using an existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `KubeRocketCI/tmpl-python-python-flask`.
 
 * **Clone** – clones the indicated repository into KubeRocketCI. While cloning the existing repository, it is required to fill in the **Repository URL** field and specify the credentials if needed.
 
@@ -32748,15 +32739,14 @@ Specify the library language and versioning properties:
 
 * **Code Language** – defines the code language with its supported frameworks:
 
-  * Java – selecting a specific Java version (17, 21, and 25 are available; Java 8 and 11 have been deprecated starting from KubeRocketCI version 3.12).
+  * Java – selecting a specific Java version (17, 21, and 25 are available).
   * JavaScript – selecting JavaScript allows using React, Vue, Angular, Express, and Next.js frameworks.
   * Python – selecting Python allows using Python v.3.8, FastAPI, and Flask frameworks.
-  * Groovy-pipeline – selecting Groovy-pipeline allows customizing stage logic.
   * Terraform – selecting Terraform allows using different Terraform versions via the **Terraform version manager** ([tfenv](https://github.com/tfutils/tfenv#usage)). KubeRocketCI supports all actions available in Terraform. For details, please refer to the [Use Terraform Library in KubeRocketCI](../operator-guide/ci/ci-pipeline-terraform.md) page.
   * Rego – this option allows using Rego code language with an Open Policy Agent (OPA) Library.
   * Container – this option allows using the Kaniko tool for building container images from a Dockerfile.
   * Helm – this option allows using [chart testing lint](https://github.com/helm/chart-testing) for Helm charts or using a Helm chart as a set of other Helm charts.
-  * C# – selecting C# allows using .Net v.3.1 and .Net v.6.0 frameworks.
+  * C# – selecting C# allows using the .Net v.10.0 framework.
   * Other – selecting Other allows extending the default code languages when creating a codebase with the Clone/Import strategy.
 
   :::note

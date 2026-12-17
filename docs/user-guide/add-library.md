@@ -35,7 +35,7 @@ Choose one of the strategies and click **Continue**:
 
 * **Create** – creates a sample Project on the pattern in accordance with a library language, a build tool, and a framework. This strategy is recommended for projects that start developing their libraries from scratch.
 
-* **Import** – allows using an existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `epmd-edp/python-python-flask`.
+* **Import** – allows using an existing VCS repository to integrate with KubeRocketCI. While importing the existing repository, select the Git server from the drop-down list and define the relative path to the repository, such as `KubeRocketCI/tmpl-python-python-flask`.
 
 * **Clone** – clones the indicated repository into KubeRocketCI. While cloning the existing repository, it is required to fill in the **Repository URL** field and specify the credentials if needed.
 
@@ -60,15 +60,14 @@ Specify the library language and versioning properties:
 
 * **Code Language** – defines the code language with its supported frameworks:
 
-  * Java – selecting a specific Java version (17, 21, and 25 are available; Java 8 and 11 have been deprecated starting from KubeRocketCI version 3.12).
+  * Java – selecting a specific Java version (17, 21, and 25 are available).
   * JavaScript – selecting JavaScript allows using React, Vue, Angular, Express, and Next.js frameworks.
   * Python – selecting Python allows using Python v.3.8, FastAPI, and Flask frameworks.
-  * Groovy-pipeline – selecting Groovy-pipeline allows customizing stage logic.
   * Terraform – selecting Terraform allows using different Terraform versions via the **Terraform version manager** ([tfenv](https://github.com/tfutils/tfenv#usage)). KubeRocketCI supports all actions available in Terraform. For details, please refer to the [Use Terraform Library in KubeRocketCI](../operator-guide/ci/ci-pipeline-terraform.md) page.
   * Rego – this option allows using Rego code language with an Open Policy Agent (OPA) Library.
   * Container – this option allows using the Kaniko tool for building container images from a Dockerfile.
   * Helm – this option allows using [chart testing lint](https://github.com/helm/chart-testing) for Helm charts or using a Helm chart as a set of other Helm charts.
-  * C# – selecting C# allows using .Net v.3.1 and .Net v.6.0 frameworks.
+  * C# – selecting C# allows using the .Net v.10.0 framework.
   * Other – selecting Other allows extending the default code languages when creating a codebase with the Clone/Import strategy.
 
   :::note

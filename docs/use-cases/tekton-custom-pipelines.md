@@ -74,7 +74,7 @@ To streamline the process of implementing custom logic within the KubeRocketCI p
 
 6. In the **Git & project info** tab, define the following values and click the **Continue** button:
 
-    - Repository URL: `https://github.com/epmd-edp/go-go-beego.git`
+    - Repository URL: `https://github.com/KubeRocketCI/tmpl-go-go-gin.git`
     - Git Server: select the available GitHub server
     - Owner: `github_account_name`
     - Repository name: `tekton-hello-world`
@@ -142,7 +142,7 @@ KubeRocketCI allows for the creation of custom Tekton libraries to address speci
     ![Create Library](../assets/use-cases/tekton-custom/tekton-custom06.png "Create Library")
   
     :::note
-      The KubeRocketCI `Create` strategy will automatically pull the code for the Tekton Helm application from [the template](https://github.com/epmd-edp/helm-helm-pipeline.git).
+      The KubeRocketCI `Create` strategy will automatically pull the code for the Tekton Helm application from [the template](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline.git).
     :::
 
 3. In the **Git & project info** tab, define the following values and click the **Continue** button:
@@ -258,7 +258,7 @@ Now that the Tekton Helm library is created, it is time to clone, modify and the
 5. Modify and add tasks or pipelines.
 
     Consider the scenario where it's necessary to incorporate the `helm-lint` task into the review pipeline.
-    To achieve this, set the `metadata.name` field to `github-shell-go-app-review` and append the following code snippet to the `templates/pipelines/github-review.yaml` file, specifically below the `hello-world` task, located here: [github-review.yaml](https://github.com/epmd-edp/helm-helm-pipeline/blob/master/templates/pipelines/github-review.yaml#L114):
+    To achieve this, set the `metadata.name` field to `github-shell-go-app-review` and append the following code snippet to the `templates/pipelines/github-review.yaml` file, specifically below the `hello-world` task, located here: [github-review.yaml](https://github.com/KubeRocketCI/tmpl-helm-helm-pipeline/blob/master/templates/pipelines/github-review.yaml#L114):
 
     ```yaml
     apiVersion: tekton.dev/v1

@@ -237,7 +237,7 @@ To trigger a security, test, and release pipeline, follow the steps below:
 
 ### Trigger via CLI
 
-Every pipeline type above can also be triggered from a terminal with the [krci CLI](../operator-guide/advanced-installation/krci-cli.md). This is the one command in the CLI that changes anything on the cluster, everything else is read-only:
+Every pipeline type above can also be triggered from a terminal with the [krci CLI](../operator-guide/advanced-installation/krci-cli.md):
 
 ```bash
 krci pipelinerun start <pipeline-name> --param git-source-url=<repository-url> \

@@ -1,6 +1,6 @@
 ---
 title: "Upgrade KubeRocketCI v3.16 to 3.17"
-description: "Upgrade KubeRocketCI 3.16 to 3.17: security findings of the portal on DefectDojo, krci-security-operator, Code and Image findings of earlier scans."
+description: "Upgrade KubeRocketCI 3.16 to 3.17: removed stacks, renamed cache values, PORTAL_URL, security findings on DefectDojo, REST API routes, krci 0.25.0."
 sidebar_label: "v3.16 to 3.17"
 ---
 <!-- markdownlint-disable MD025 -->
@@ -26,49 +26,153 @@ import TabItem from '@theme/TabItem';
 </head>
 
 :::important
-Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-7-informational-breaking-changes-and-deprecations) summary before upgrading.
+Back up the KubeRocketCI environment before starting the upgrade procedure. Review every `(Required)` step and the [Breaking Changes and Deprecations](#step-12-informational-breaking-changes-and-deprecations) summary before upgrading.
 :::
 
-`<namespace>` is the platform namespace (`krci` in the installation guides). The values of Step 2 are `edp-install` values; with [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons), nest them under `edp-install:` in `clusters/core/addons/kuberocketci/values.yaml`.
+:::note
+**3.17 keeps the 3.16 dependencies** (cert-manager, GitFusion, Tekton Pipelines, Tekton Triggers, Tekton Results). No custom resource needs conversion.
+:::
 
-<!-- Release-time: add the platform dependency note once the 3.17 requirements are confirmed. -->
+`<namespace>` is the platform namespace (`krci` in the installation guides). Values are `edp-install` values; with [edp-cluster-add-ons](https://github.com/epam/edp-cluster-add-ons), nest them under `edp-install:` in `clusters/core/addons/kuberocketci/values.yaml`.
 
 ## Step 1. (Required) Verify Prerequisites
 
-Confirm the platform is currently on a **3.16.x** release before upgrading. The `CHART` column shows the installed `edp-install` version:
+Confirm that the platform runs **3.16.x**:
 
-```bash title="Check the installed chart version"
-helm list -n <namespace>
+```bash title="Check the installed platform version"
+kubectl get configmap krci-config -n <namespace> -o jsonpath='{.data.edp_version}'
 ```
 
-<!-- Release-time: verify cluster and dependency versions against the 3.17 requirements. -->
+## Step 2. (Required if applicable) Move Codebases off the Removed Stacks (edp-tekton)
 
-## Step 2. (Required) Connect the Portal to DefectDojo (edp-install)
+3.17 removes the pipelines of **Beego**, **Groovy** (CodeNarc), **.NET 3.1**, and **.NET 6.0**. A codebase on these stacks stays in the portal, but its review and build runs fail with `CouldntGetPipeline`.
 
-In 3.17, the security pages of the portal read DefectDojo instead of the Trivy Operator custom resources: the **Container Scanning** group of the **Security** section becomes **Findings**, and projects, Deployments, and Environments show their findings. For these views, see [Security Findings](../../user-guide/security/security-findings.md).
+Before the upgrade, find the affected branches:
+
+```bash title="Find the branches that use the removed pipelines"
+kubectl get codebasebranches -n <namespace> -o json | jq -r '
+  .items[] | . as $b
+  | [.spec.pipelines[]? | select(test("-(beego|codenarc|dotnet-(3\\.1|6\\.0))-"))]
+  | select(length > 0) | [$b.metadata.name, $b.spec.codebaseName, join(", ")] | @tsv'
+```
+
+The output lists the CodebaseBranch, its codebase, and the removed pipelines. Move each one:
+
+- **Beego.** The Gin pipelines run the same steps. Set them in every listed branch, before or after the upgrade:
+
+  ```bash title="Move a Beego branch to the Gin pipelines"
+  # <git-provider> and <versioning> (default or semver) are the same as in the current pipeline names
+  kubectl patch codebasebranch <codebasebranch> -n <namespace> --type merge -p '{"spec":{"pipelines":{
+    "review":"<git-provider>-go-gin-app-review",
+    "build":"<git-provider>-go-gin-app-build-<versioning>"}}}'
+  ```
+
+- **.NET 3.1 and 6.0.** Enable the .NET 10.0 pipelines in the values:
+
+  ```yaml title="values.yaml"
+  edp-tekton:
+    pipelines:
+      deployableResources:
+        cs:
+          dotnet10.0: true
+  ```
+
+  If Nexus has an `http://` address, the .NET 10 SDK refuses it with `NU1302`, and the review and the build fail. Before the upgrade, create a ConfigMap that allows it:
+
+  ```bash title="Allow Nexus with an http:// address"
+  kubectl get configmap custom-nuget-settings -n <namespace> -o json | jq '
+    {apiVersion, kind, metadata: {name: "nuget-settings-http"},
+     data: {"nuget.config": .data["nuget.config"]
+       | gsub("(?<source>/krci-dotnet-(snapshots|releases)\")"; "\(.source) allowInsecureConnections=\"true\"")}}' \
+    | kubectl apply -n <namespace> -f -
+  ```
+
+  Then set its name in the values:
+
+  ```yaml title="values.yaml"
+  edp-tekton:
+    tekton:
+      configs:
+        nugetConfigMap: nuget-settings-http
+  ```
+
+  After the upgrade, replace `dotnet-3.1` or `dotnet-6.0` with `dotnet-10.0` in the pipeline names of the branch, with the same command as for Beego. Then move the project in one commit: set `net10.0` in the project files, change the base image in `Dockerfile`, for example to `mcr.microsoft.com/dotnet/aspnet:10.0-alpine3.24`, and add this file to the repository root:
+
+  ```xml title="Directory.Build.props"
+  <Project>
+    <PropertyGroup>
+      <PackRelease>false</PackRelease>
+    </PropertyGroup>
+  </Project>
+  ```
+
+  Without the file, the `push` step of the build fails: the pipeline builds the `Debug` configuration, and `dotnet pack` takes `Release` since the .NET 8 SDK.
+
+- **Groovy.** There are no replacement pipelines. Before the upgrade, delete the codebase, or change its language to `other` to keep it:
+
+  ```bash title="Change the language of a Groovy codebase"
+  kubectl patch codebase <codebase> -n <namespace> --type merge -p '{"spec":{"lang":"other"}}'
+  ```
+
+  :::warning
+  If skipped: 3.17 refuses every change of the codebase with `provided unsupported language: groovy-pipeline`, and a deleted codebase stays in the `Terminating` state. The command above also releases it after the upgrade.
+  :::
+
+## Step 3. (Required if applicable) Rename the Cache Values (edp-tekton)
+
+Applies if your values set `edp-tekton.tekton-cache`. The pipeline cache `tekton-cache` is now `krci-cache`, and the old key is ignored without an error. If skipped:
+
+- With `enabled: false` and an external `url`, a local cache is deployed, and the pipelines use it instead of the external one.
+- With a `cacheSize` above `5Gi`, the upgrade fails: the chart asks for the default `5Gi`, and Kubernetes does not shrink a volume.
+
+Rename the key and keep the values under it:
+
+```yaml title="values.yaml"
+edp-tekton:
+  krci-cache:
+    cacheSize: 20Gi
+```
+
+`image.registry` has no successor: put the registry into `krci-cache.image.repository`.
+
+The volume `cache` keeps its name and its content.
+
+## Step 4. (Required if applicable) Set the Portal Address (krci-portal)
+
+Applies if `PORTAL_URL` is not the address that users open, for example still the default `https://portal.example.com`. The 3.17 portal accepts live connections only from the address in `PORTAL_URL`. On any other address the pages open, but lists, logs, and notifications do not update, and the browser console shows `Unexpected response code: 403`.
+
+Set `PORTAL_URL` with the scheme, and with the port if it is not the default one:
+
+```yaml title="values.yaml"
+krci-portal:
+  configEnv:
+    PORTAL_URL: https://portal.example.com
+```
+
+If the portal has several host names, redirect the others to this one.
+
+## Step 5. (Required if applicable) Connect the Portal to DefectDojo (edp-install)
+
+Applies if you use the security pages of the portal. In 3.17, they read DefectDojo instead of the Trivy Operator custom resources. For these views, see [Security Findings](../../user-guide/security/security-findings.md).
 
 :::important
-After the upgrade, a cluster with Trivy Operator and without DefectDojo loses the **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets**: the **Findings** pages that replace them, **Overview**, **Vulnerabilities**, and **Exposed Secrets**, show `DefectDojo is not connected`. The detail pages of one vulnerability report and of one exposed secret report are removed. The **Namespace Security** and **Cluster Security** pages keep reading Trivy Operator.
+After the upgrade, without DefectDojo, the **Findings** pages, which replace the **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets**, show `DefectDojo is not connected`. The detail pages of one report are removed. **Namespace Security** and **Cluster Security** keep reading Trivy Operator.
 :::
 
 To keep the findings in the portal, connect it to DefectDojo with its own DefectDojo user, and set `DEFECTDOJO_URL` and `DEFECTDOJO_TOKEN`, as described in [Configure the KubeRocketCI Portal](../devsecops/defectdojo.md#configure-the-kuberocketci-portal).
 
 :::warning
-Every user signed in to the portal sees all findings of the Product Type, in every namespace and codebase. The Trivy pages showed a namespace only to a user whose Kubernetes access listed its reports. Decide who gets portal access before the upgrade.
+Every user signed in to the portal sees all findings of the Product Type, in every namespace and codebase, including the rule, the file, and the line of a secret found in the code. The value of a secret is never shown. The Trivy pages showed a namespace only to a user whose Kubernetes access listed its reports. Before the upgrade, decide who gets portal access, and keep in the Product Type (`DEFECTDOJO_PRODUCT_TYPE`, `KubeRocketCI` by default) only the products that all of them may see.
 :::
 
-## Step 3. (Required) Install or Upgrade krci-security-operator
+## Step 6. (Required if applicable) Install or Upgrade krci-security-operator
 
-The **Runtime** findings come from krci-security-operator, which imports the Trivy Operator reports of every namespace into DefectDojo. The portal reads the runtime tests by the report kind that chart 0.4.0 adds to each test, so with an earlier chart its Runtime views stay empty. Install or upgrade the operator to chart 0.4.0 or later on every cluster that runs Environments, as described in [Runtime Security Findings in DefectDojo](../devsecops/runtime-security-findings.md#install-and-configure), with these values:
+Applies if you use the **Runtime** findings: they come from krci-security-operator, which imports the Trivy Operator reports into DefectDojo. With a chart earlier than 0.4.0, the Runtime views of the portal stay empty. Install or upgrade the operator to chart 0.4.0 or later on every cluster that runs Environments, as described in [Runtime Security Findings in DefectDojo](../devsecops/runtime-security-findings.md#install-and-configure), with these values:
 
 - `clusterName`: the cluster name of the Environments, `in-cluster` on the cluster where KubeRocketCI runs. See [Cluster Name](../devsecops/runtime-security-findings.md#cluster-name). An operator installed under another name, for example `core`, then writes into new products: the `<old name>/<namespace>` products keep their active findings and are never closed, so delete them in DefectDojo.
 - `labelTags.namespace`: `app.edp.epam.com/tenant`, so that the namespace products of the installation carry its tenant tag. See [Label Tags](../devsecops/runtime-security-findings.md#label-tags).
 
-With edp-cluster-add-ons, the `krci-security-operator` add-on pins the chart version in `clusters/core/addons/krci-security-operator/Chart.yaml` and takes these values under `krci-security-operator:` in its `values.yaml`.
-
-The first pass of the operator after the upgrade uploads every runtime test once.
-
-## Step 4. (Required) Apply the CDPipeline and Stage CRDs (edp-cd-pipeline-operator)
+## Step 7. (Required) Apply the CDPipeline and Stage CRDs (edp-cd-pipeline-operator)
 
 The 3.17 `CDPipeline` and `Stage` CRDs add name rules. The API server refuses a new Deployment or Environment with a name that breaks them:
 
@@ -86,85 +190,105 @@ The portal wizards already apply stricter rules. The new rules affect only resou
 
 Existing `CDPipeline` and `Stage` resources stay valid, and you can still edit them. Before the upgrade, rename the Deployments and Environments that break the rules in the manifests of your GitOps repositories, so that a new cluster can create them.
 
-With edp-cluster-add-ons, Argo CD applies the new CRDs with the chart. With Helm, `helm upgrade` does not update the CRDs of an existing release. After [Step 8](#step-8-upgrade), apply them:
+The API server also refuses a change of the `spec.name` of a `Stage`, and a second `Stage` with the same `spec.name` in one Deployment. To rename an Environment, create a new one.
 
-<!-- Release-time: confirm that edp-install pins an edp-cd-pipeline-operator version with the name rules at v3.17.0. -->
+With edp-cluster-add-ons, Argo CD applies the new CRDs with the chart. With Helm, `helm upgrade` does not update the CRDs of an existing release. After [Step 13](#step-13-upgrade), apply them:
 
 ```bash title="Apply the CDPipeline and Stage CRDs"
-# <version> is the cd-pipeline-operator version in the dependencies of edp-install 3.17.0
-helm show chart epamedp/edp-install --version 3.17.0
-
-kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v<version>/deploy-templates/crds/v2.edp.epam.com_cdpipelines.yaml
-kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v<version>/deploy-templates/crds/v2.edp.epam.com_stages.yaml
+kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v2.35.0/deploy-templates/crds/v2.edp.epam.com_cdpipelines.yaml
+kubectl apply -f https://raw.githubusercontent.com/epam/edp-cd-pipeline-operator/v2.35.0/deploy-templates/crds/v2.edp.epam.com_stages.yaml
 ```
 
-## Step 5. (Informational) Code and Image Findings of Earlier Scans (edp-tekton)
+## Step 8. (Required if applicable) Update Projects and Custom Pipelines (edp-tekton)
 
-<!-- Release-time: confirm that edp-install pins edp-tekton 0.30.0 or later and krci-portal 0.11.0 or later at v3.17.0. -->
+- **Maven multi-module projects.** The `<deployable.module>` property of `pom.xml` is no longer read, and the build context of the image is always the repository root instead of the module folder. Before the upgrade, remove the property, and in the same commit change the paths in `Dockerfile`, and in `.dockerignore` if there is one, for example `./target/*.jar` to `./<module>/target/*.jar`. If skipped, the review and the build can still pass with an image that has no application: `COPY ./target/*.jar` finds no file and does not fail, and the container stops with `Unable to access jarfile`.
+- **Custom pipelines.** The tasks `codenarc` and `get-maven-module` are removed. The default image is JDK 17 instead of JDK 11 in the tasks `gradle`, `edp-gradle`, and `sonarqube-gradle`, and .NET 10.0 in the tasks `dotnet` and `edp-dotnet`: to keep another version, pass `BASE_IMAGE`. The task `terraform` runs Terraform 1.5.7 instead of the latest version: to keep another version, pass `TFENV_TERRAFORM_VERSION`.
+- **Image mirrors.** Add the images of 3.17 to the mirror before the upgrade. `epamedp/krci-cache`, `semgrep/semgrep`, and `hadolint/hadolint` come from Docker Hub.
+- **Scripts and policies.** New CodebaseBranch resources have no `app.edp.epam.com/codebaseName` label. Select them by `app.edp.epam.com/codebase`, which every branch has.
 
-The portal finds the **Code** and **Image** tests of a codebase by the tags that the security scan tasks of 3.17 add to each test. A test uploaded before the upgrade has no tags, so the portal shows `No scan data` for that level until the next security scan of the codebase. See [Security Scanning Pipelines](../devsecops/security-pipelines.md#data-hierarchy).
-
-The image scans of 3.17 keep one test per image, scanner, and branch, titled `<scan type> (<branch>)`. The `image-scan-remote` pipeline writes a test of its own, `Trivy Scan (remote image)`, and no longer updates the tests of the security scans. With DefectDojo earlier than 2.56.0, the first scan of a branch also closes the findings of the other branches of an image that its report does not have, until their next scan.
-
-The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, get no more scans, and their findings stay active in DefectDojo:
-
-- Delete them from the `image:` engagements of the codebase products after the upgrade. In DefectDojo 3.5.200, only a staff user can delete a test. The API request `GET /api/v2/tests/?title=Trivy%20Scan&prefetch=engagement`, and the same request for `Anchore%20Grype`, lists them with the names of their engagements.
-- With deduplication enabled in DefectDojo, delete them before the first security scan: otherwise the findings of the new tests are marked as duplicates of theirs, and the portal does not count duplicates.
-- The new tests do not keep the triage of the earlier tests, such as false positives, so triage their findings again.
-
-## Step 6. (Required if applicable) Update the krci CLI and PipelineRun Scripts (cli, krci-portal)
+## Step 9. (Required if applicable) Update the krci CLI and REST API Scripts (cli, krci-portal)
 
 Only users of the [krci CLI](../advanced-installation/krci-cli.md) and scripts of the portal REST API need this step.
 
-The 3.17 portal serves API contract 2.6.0. It adds the PipelineRun API: `GET /rest/v1/pipelineruns` finds PipelineRuns, live and archived, `GET /rest/v1/pipelineruns/{name}` reads one with its tasks, steps, and failure cause, and `GET /rest/v1/pipelineruns/{name}/logs` reads the log of a task or a step. `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 or later send one call of this API each and print its field names. They fail on a 3.16 portal, so update krci after the platform upgrade. Earlier krci versions keep working with the 3.17 portal.
+The 3.17 portal serves API contract 3.1.0, which removes and renames routes of 3.16, so update the clients together with the platform.
 
-krci 0.21.0 changes the `-o json` output and the flags of these commands, with no alias. Update the scripts that read them:
+### krci CLI
+
+Install krci [0.25.0](https://github.com/KubeRocketCI/cli/releases/tag/v0.25.0) after the platform upgrade. Earlier versions call the removed routes, and some commands of later versions need a later platform.
+
+The flags and the `-o json` output change without aliases. Update the scripts by [Upgrading krci](https://github.com/KubeRocketCI/cli/blob/v0.25.0/docs/upgrading.md), which covers 0.22.0 to 0.25.0, and by these changes of 0.21.0:
 
 - `prNumber` is `changeNumber`, and `prUrl` is `changeUrl`.
-- `pipelinerun list` prints `{items, nextCursor, archive}` instead of `{pipelineRuns}`, at most 50 runs per call (`--limit`, default 10). To read the next page, pass `nextCursor` to `--cursor`.
-- `pipelinerun get` prints the run with `results`, `tasks`, and `failureCause`. `tasksUnavailable`, `logs`, and the task fields `failedStep`, `exitCode`, `message`, `logs`, and `duration` are removed. `failureCause` covers the failed task that ended first; read the log of another failed task with `krci pipelinerun logs <name> --task <task>`.
-- The `data` of `krci project build` is the PipelineRun object of `pipelinerun get`, without `results`, `tasks`, and `failureCause`, instead of the table row.
-- `branch` of a review run is the target branch of the change, and `--branch` matches it. `targetBranch` and the source branch are removed.
-- `deployment` and `env` of deploy and clean runs are removed from the output; the `--deployment` and `--env` filters stay.
-- `results` of list items and `duration` are removed: `pipelinerun get` gives `results`, a list of `name` and `value` with each value as JSON text, and `startTime` and `completionTime` give the duration. `startTime` is `null` for a run that has not started.
-- `--logs` and `--reason` are removed from `pipelinerun list` and `pipelinerun get`. `krci pipelinerun logs <name> --task <task>` reads the newest lines of the log of a task, or of one step with `--step`: at most 1000 lines and 256 KiB per call, with `--contains` to keep the lines that hold a text.
+- `pipelinerun list` prints `{items, nextCursor, archive}` instead of `{pipelineRuns}`, 10 runs by default and at most 50 (`--limit`). To read the next page, pass `nextCursor` to `--cursor`.
+- `pipelinerun list` no longer prints `results` and `duration`. `pipelinerun get` prints `results`, `tasks`, and `failureCause`.
+- `branch` of a review run is the target branch of the change, and `sourceBranch` is its source branch.
+- `--logs` and `--reason` are removed. Read a log with `krci pipelinerun logs <name> --task <task>`.
 - `--pr` and `--branch` of `pipelinerun list` need `--project`.
 
-krci 0.22.0 reads projects, branches, Deployments, and Environments through the Projects, Branches, Deployments, and Environments routes of the 3.17 portal. With it, `krci project list`, `get`, `build`, `krci branch list`, `get`, `krci deployment list`, `get`, `krci env list`, `get`, `krci pipelinerun list`, `get`, `logs`, `start`, and `krci auth status` with `KRCI_TOKEN` fail on a 3.16 portal. `pipelinerun start` creates the run before it fails. krci 0.22.0 changes the `-o json` output and the flags of `project`, `deployment`, `env`, and `pipelinerun start`, with no alias, and adds commands and a global flag:
+### REST API
 
-- `project list` prints `{items, nextCursor}` instead of an array: one page, 50 projects by default (`--limit`, 1 to 100). To read the next page, pass `nextCursor` to `--cursor`. `--type` and `--search` filter the list. `branch list`, `deployment list`, and `env list` page the same way.
-- `env get` no longer has `projects`, the Argo CD state of the applications of an Environment. `krci env projects <deployment> <env>` prints it as `{schemaVersion, data: {projects}}`.
-- `env list` needs the Deployment as an argument, `krci env list <deployment>`, and lists its Environments only; `--deployment` and `--cluster` are removed. To list every Environment, run it for each Deployment of `krci deployment list`.
-- `env list` and `env get` print the API answer without the `schemaVersion` and `data` envelope. `env` is `name`, and the `infrastructure` fields are at the top level. `env projects`, `env pods`, and `env events` keep the envelope.
-- In `deployment list` and `get`, `applications` is `projects`, `stages` is `environments`, a list of Environment names in promotion order, and `detailedMessage` is `message`. `deployment get` no longer has the Environment fields; `env get` reads them.
-- `pipelinerun start` prints the PipelineRun object of `pipelinerun get`, without `results`, `tasks`, and `failureCause`, as `project build` does. `pr`, `started`, and `duration` are removed.
-- An error answer of the portal with a reason shows the portal message as is, on stderr and in the `-o json` error output: `project "<name>" not found` is `The namespace <namespace> has no Project <name>.`
-- New commands: `krci branch list <project>`, `krci branch get <project> <branch>`, and `krci pipelinerun stop <name>...`. `pipelinerun stop` also works with a 3.16 portal.
-- The global flag `--namespace` (`-n`) sets the namespace of a command. It takes precedence over `KRCI_NAMESPACE`, which takes precedence over `namespace` in `~/.config/krci/config.yaml`. A configured namespace that is not a valid namespace name fails before the first portal call.
+The removed routes answer 404. All routes start with `/rest/v1`:
 
-For the other renamed, removed, and added fields of `project`, `deployment`, and `env`, see the [krci changelog](https://github.com/KubeRocketCI/cli/blob/main/CHANGELOG.md).
-
-The portal marks four Tekton Results routes as deprecated in its API document. Their answers do not change in 3.17; move scripts to the replacements:
-
-| Deprecated route | Replacement |
+| 3.16 | 3.17 |
 |:-|:-|
-| `GET /rest/v1/pipeline-runs` | `GET /rest/v1/pipelineruns` |
-| `GET /rest/v1/pipeline-runs/{resultUid}/task-runs` | `GET /rest/v1/pipelineruns/{name}` |
-| `GET /rest/v1/pipeline-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
-| `GET /rest/v1/task-runs/{resultUid}/logs` | `GET /rest/v1/pipelineruns/{name}/logs` |
+| `POST /pipelineruns/start` | `POST /pipelineruns` |
+| `POST /pipelineruns/build` | `POST /projects/{project}/branches/{branch}/builds` |
+| `POST /pipelineruns/stop` | `PATCH /pipelineruns/{name}` with `{"state":"stopped"}`, one run per call |
+| `GET /pipeline-runs` | `GET /pipelineruns` |
+| `GET /pipeline-runs/{resultUid}/task-runs` | `GET /pipelineruns/{name}` |
+| `GET /pipeline-runs/{resultUid}/custom-runs` | None |
+| `GET /pipeline-runs/{resultUid}/logs`, `GET /task-runs/{resultUid}/logs` | `GET /pipelineruns/{name}/logs?task=<task>`, for one task of an ended run |
+| `GET /sca/list` | `GET /sca/projects` |
+| `GET /sca/get` | `GET /projects/{project}/branches/{branch}/sca` |
+| `GET /sca/components` | `GET /projects/{project}/branches/{branch}/sca/components` |
+| `GET /sca/findings` | `GET /projects/{project}/branches/{branch}/sca/findings` |
+| `GET /sonar/list` | `GET /sonar/projects` |
+| `GET /sonar/get` | `GET /sonar/projects/{projectKey}` |
+| `GET /sonar/gate` | `GET /sonar/projects/{projectKey}/quality-gate` |
+| `GET /sonar/issues` | `GET /sonar/projects/{projectKey}/issues` |
 
-## Step 7. (Informational) Breaking Changes and Deprecations
+The requests and answers change too:
 
-- The API server refuses a new Deployment or Environment with a name that breaks the name rules, such as a name with a dot. Existing resources stay valid and editable — see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator).
-- `krci pipelinerun list`, `get`, `logs`, and `krci project build` of krci 0.21.0 need the 3.17 portal, rename `prNumber` to `changeNumber` in their JSON output, change the JSON shape of `list`, `get`, and `project build`, and drop `--logs` and `--reason` — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
-- krci 0.22.0 needs the 3.17 portal for more commands, prints one page of `project list` as `{items, nextCursor}`, moves the applications of an Environment from `env get` to `env projects`, and renames fields of `deployment` and `env` — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
-- The Tekton Results routes `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` of the portal REST API are deprecated — see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal).
-- The **Container Scanning** pages **Overview**, **Vulnerability Reports**, and **Exposed Secrets** become the **Findings** pages **Overview**, **Vulnerabilities**, and **Exposed Secrets**, which read DefectDojo, and the detail pages of one report are removed. Without DefectDojo and krci-security-operator, the pages show no findings — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install) and [Step 3](#step-3-required-install-or-upgrade-krci-security-operator).
-- Every signed-in user of the portal sees all findings of the Product Type — see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install).
+- A `/` in a branch name is sent as `%2F`. Envoy Gateway decodes it by default, and the request ends with `404`: set `spec.path.escapedSlashesAction: KeepUnchanged` in the `ClientTrafficPolicy` of the gateway. krci needs this setting too.
+- Start and build answer `201` with the run in `pipelineRun` instead of `row`. Build needs a JSON body, at least `{}`.
+- An error answer is `{"error":{"code","reason","message"}}`. Compare `reason`, not `message`. The reasons `codebase_not_found` and `codebase_branch_*` are now `project_not_found` and `branch_*`.
+- A build of a branch that is deleted in Git answers `409` with the reason `branch_stale`.
+- The SCA routes answer `200` with `"status":"NONE"` for an unknown project or branch, instead of `404`.
 
-## Step 8. Upgrade
+## Step 10. (Recommended) Clean Up the Findings of Earlier Scans (edp-tekton)
 
-<!-- Release-time: confirm the 3.17.0 chart version against edp-install Chart.yaml at the v3.17.0 tag. -->
+A **Code** or **Image** test uploaded before the upgrade has no tags, so the portal shows `No scan data` for that level until the next security scan of the codebase. For the new tests, see [Security Scanning Pipelines](../devsecops/security-pipelines.md#data-hierarchy).
+
+The image tests of earlier scans, titled `Trivy Scan` or `Anchore Grype` only, get no more scans, and their findings stay active in DefectDojo:
+
+- As a staff user of DefectDojo, delete them from the `image:` engagements of the codebase products after the upgrade. To list them, call `GET /api/v2/tests/?title=Trivy%20Scan&prefetch=engagement`, and the same for `Anchore%20Grype`.
+- With deduplication enabled in DefectDojo, delete them before the first security scan: otherwise the findings of the new tests are marked as duplicates of theirs, and the portal does not count duplicates.
+- The new tests do not keep the triage of the earlier tests, such as false positives, so triage their findings again.
+
+## Step 11. (Informational) New Capabilities
+
+These changes need no upgrade action:
+
+- The pipelines work with SonarCloud. See [Use SonarCloud](../code-quality/sonarqube.md#use-sonarcloud).
+- The **PipelineRuns** page saves filters as views. See [Saved Views](../../user-guide/pipelines.md#saved-views).
+- The home page of the portal has the **Connect an AI assistant** button. See [Connect an AI Assistant](../../user-guide/portal-settings.md#connect-an-ai-assistant).
+- The portal does not build a branch that was deleted in Git. See [Stale Branches](../../user-guide/manage-branches.md#stale-branches).
+- The portal creates one Git Server per provider, and existing Git Servers keep working. See [Git Server Overview](../../user-guide/git-server-overview.md).
+- The sidebar of the portal has a third mode, **Factory**, an alpha feature that needs Agent Substrate.
+
+## Step 12. (Informational) Breaking Changes and Deprecations
+
+- The Beego, Groovy, .NET 3.1, and .NET 6.0 pipelines are removed — see [Step 2](#step-2-required-if-applicable-move-codebases-off-the-removed-stacks-edp-tekton).
+- The `edp-tekton.tekton-cache` values are renamed to `edp-tekton.krci-cache`, and the old key is ignored — see [Step 3](#step-3-required-if-applicable-rename-the-cache-values-edp-tekton).
+- The portal accepts live connections only from the address in `PORTAL_URL` — see [Step 4](#step-4-required-if-applicable-set-the-portal-address-krci-portal).
+- The security pages of the portal read DefectDojo, and the detail pages of one report are removed — see [Step 5](#step-5-required-if-applicable-connect-the-portal-to-defectdojo-edp-install) and [Step 6](#step-6-required-if-applicable-install-or-upgrade-krci-security-operator).
+- Every signed-in user of the portal sees all findings of the Product Type — see [Step 5](#step-5-required-if-applicable-connect-the-portal-to-defectdojo-edp-install).
+- The API server refuses a new Deployment or Environment with a name that breaks the name rules, and a change of the name of an Environment — see [Step 7](#step-7-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator).
+- Maven multi-module builds are removed, some tasks for custom pipelines are removed or have new defaults, and new CodebaseBranch resources have no `app.edp.epam.com/codebaseName` label — see [Step 8](#step-8-required-if-applicable-update-projects-and-custom-pipelines-edp-tekton).
+- The portal REST API removes the 3.16 routes of runs, SCA, and SonarQube, and krci 0.25.0 is the version for 3.17 — see [Step 9](#step-9-required-if-applicable-update-the-krci-cli-and-rest-api-scripts-cli-krci-portal).
+- The image scans write new tests in DefectDojo, and the tests of earlier scans get no more scans — see [Step 10](#step-10-recommended-clean-up-the-findings-of-earlier-scans-edp-tekton).
+
+## Step 13. Upgrade
 
 <Tabs
   defaultValue="addons"
@@ -190,9 +314,9 @@ The portal marks four Tekton Results routes as deprecated in its API document. T
       repository: https://epam.github.io/edp-helm-charts/stable
   ```
 
-  **2.** Make the values changes from Step 2 in `clusters/core/addons/kuberocketci/values.yaml`, under `edp-install:`.
+  **2.** Make the values changes from Steps 2 to 5 in `clusters/core/addons/kuberocketci/values.yaml`, under `edp-install:`.
 
-  **3.** Commit and push the changes. ArgoCD will detect the diff and sync automatically, or trigger a manual sync from the ArgoCD UI.
+  **3.** Commit, push, and sync the `in-cluster-kuberocketci` Application with **Prune** enabled: `krci-cache` replaces the Deployment `tekton-cache`, and their volume can be attached to one node only.
 
   </TabItem>
 
@@ -227,7 +351,7 @@ The portal marks four Tekton Results routes as deprecated in its API document. T
 
 Allow 3-5 minutes for all pods to reach the Running state.
 
-## Step 9. Post-Upgrade Verification
+## Step 14. Post-Upgrade Verification
 
 ```bash title="Verify pods and component versions"
 # All pods should return to Running
@@ -240,10 +364,13 @@ kubectl get deployment -n <namespace> \
 
 Then verify in the browser and cluster:
 
-- [ ] Portal loads at `https://<PORTAL_URL>` and authentication completes
-- [ ] **Security** > **Findings** > **Overview** shows the level cards, not `DefectDojo is not connected` (see [Step 2](#step-2-required-connect-the-portal-to-defectdojo-edp-install))
-- [ ] The **Runtime security** card on the **Overview** tab of an Environment shows its findings, not `No scan data` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
-- [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 3](#step-3-required-install-or-upgrade-krci-security-operator))
-- [ ] `kubectl get crd cdpipelines.v2.edp.epam.com -o yaml | grep 'must be a DNS label'` shows `metadata.name must be a DNS label` (see [Step 4](#step-4-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator))
-- [ ] With krci 0.21.0 or later, `krci pipelinerun list --limit 1` lists a run (see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))
-- [ ] With krci 0.22.0 or later, `krci project list --limit 1` lists a project (see [Step 6](#step-6-required-if-applicable-update-the-krci-cli-and-pipelinerun-scripts-cli-krci-portal))
+- [ ] Portal loads at `<PORTAL_URL>` and authentication completes
+- [ ] A new PipelineRun appears on the **PipelineRuns** page without a page reload (see [Step 4](#step-4-required-if-applicable-set-the-portal-address-krci-portal))
+- [ ] The command of [Step 2](#step-2-required-if-applicable-move-codebases-off-the-removed-stacks-edp-tekton) that finds the removed pipelines prints only the Groovy codebases that you kept with the language `other`
+- [ ] `kubectl get deployment -n <namespace>` lists `krci-cache` and no `tekton-cache` (see [Step 3](#step-3-required-if-applicable-rename-the-cache-values-edp-tekton))
+- [ ] **Security** > **Findings** > **Findings Overview** shows the blocks **Code**, **Image**, and **Runtime**, not `DefectDojo is not connected` (see [Step 5](#step-5-required-if-applicable-connect-the-portal-to-defectdojo-edp-install))
+- [ ] The **Runtime security** card on the **Overview** tab of an Environment shows its findings, not `No scan data` (see [Step 6](#step-6-required-if-applicable-install-or-upgrade-krci-security-operator))
+- [ ] In DefectDojo, the namespace product of an Environment carries the tag `app.edp.epam.com/tenant:<namespace>` (see [Step 6](#step-6-required-if-applicable-install-or-upgrade-krci-security-operator))
+- [ ] `kubectl get crd cdpipelines.v2.edp.epam.com -o yaml | grep -om1 'metadata.name must be a DNS label'` prints `metadata.name must be a DNS label` (see [Step 7](#step-7-required-apply-the-cdpipeline-and-stage-crds-edp-cd-pipeline-operator))
+- [ ] The application of each Maven multi-module project starts from a new image: a passed build does not prove it (see [Step 8](#step-8-required-if-applicable-update-projects-and-custom-pipelines-edp-tekton))
+- [ ] With krci 0.25.0, `krci project list --limit 1` lists a project, and `krci sonar list` prints no `portal has no endpoint` error (see [Step 9](#step-9-required-if-applicable-update-the-krci-cli-and-rest-api-scripts-cli-krci-portal))

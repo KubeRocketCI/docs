@@ -67,7 +67,7 @@ Specify the library language and versioning properties:
   * Rego – this option allows using Rego code language with an Open Policy Agent (OPA) Library.
   * Container – this option allows using the Kaniko tool for building container images from a Dockerfile.
   * Helm – this option allows using [chart testing lint](https://github.com/helm/chart-testing) for Helm charts or using a Helm chart as a set of other Helm charts.
-  * C# – selecting C# allows using the .Net v.10.0 framework.
+  * C# – selecting C# allows using the .Net v.10.0 framework. Its pipelines are disabled by default: enable them with the `edp-tekton.pipelines.deployableResources.cs.dotnet10.0` parameter of the platform chart.
   * Other – selecting Other allows extending the default code languages when creating a codebase with the Clone/Import strategy.
 
   :::note

@@ -191,10 +191,6 @@ labelTags:
     - app.edp.epam.com/tenant
 ```
 
-:::note
-  The tags of a test are part of the upload marker that the operator compares before each upload. The first pass after an upgrade to 0.4.0 uploads every runtime test once, because every test gets the `report-kind` tag. A change of `labelTags` uploads once every test whose tags change.
-:::
-
 ### Filter by Tags
 
 In the DefectDojo UI, filter the **Findings** list by **Test Tags**, or by **Test Tags (AND)** to require all tags, and the **Assets** list by **Tags**. In the API, use these filters:
@@ -243,17 +239,7 @@ To find where a scanned image runs:
 
 To go the other way, read the `oci-image` tag of a runtime test and open the engagement `image:<value>` of the codebase product.
 
-The comparison is plain text. The CI pipeline takes the image reference as written in the rendered Helm chart, or in the `IMAGE_NAMES` parameter of the remote image scan. The operator takes the registry and repository from the Trivy Operator report. Both build the name by the same rule, so one image gets one name, whichever form its reference is written in:
-
-- Remove the digest and the tag. The registry port stays.
-- Write the value in lowercase.
-- Write Docker Hub images without the host and without the `library/` prefix.
-
-For example, `docker.io/library/nginx:1.27`, `library/nginx:1.27`, and `nginx:1.27` all give `nginx`, and `Registry.example.com:5000/Shop/Checkout@sha256:<digest>` gives `registry.example.com:5000/shop/checkout`. The test version follows the same rule on both sides: the tag, or `sha256:` and the first 12 characters of the digest when the reference has a digest and no tag. For the full rule, refer to [Image Name Normalization](./security-pipelines.md#image-name-normalization).
-
-:::note
-  The CI pipelines normalize the name from edp-tekton 0.30.0. Earlier versions cut the image reference at its last `:`, so for a reference with a digest, a registry port without a tag, a Docker Hub host or `library/`, or upper case, the engagement name differs from the `oci-image` tag.
-:::
+The comparison is plain text. The CI pipeline and the operator build the name by the same rule, so one image gets one name, whichever form its reference is written in. For the rule, refer to [Image Name Normalization](./security-pipelines.md#image-name-normalization).
 
 ## When Findings Close
 
@@ -276,7 +262,7 @@ Findings stay open in these cases:
 | A report is missing: its TTL expired (24 hours by default) and the next scan has not run, Trivy Operator excludes the image, or a scan failed | A missing report means "not scanned", not "clean". The test keeps its last findings until a new report arrives |
 | A workload is scaled to zero | The workload still exists. Its tests stay open until the workload is deleted |
 | A report is broken | The operator does not upload it and closes nothing for it |
-| DefectDojo rejects a report with a client error (4xx) | The operator closes nothing for it and uploads that version again once per `resyncPeriod` (default: 30 minutes) until the report changes or DefectDojo accepts it. It logs the rejection at the `Error` level once per report version and counts it in the `krci_security_operator_rejected_reports_total` metric |
+| DefectDojo rejects a report with a client error (4xx) | The operator closes nothing for it and uploads that version again once per `resyncPeriod` (default: 30 minutes) until the report changes or DefectDojo accepts it. It logs the rejection at the `Error` level once per report version and, with `metrics.enabled` set to `true`, counts it in the `krci_security_operator_rejected_reports_total` metric |
 | An upload fails: a server error (5xx), a timeout, or a transport error | The operator closes nothing for the report and uploads it again on the next pass |
 | A report kind in `reportKinds` is not served by the cluster | No report of that kind is imported. The close rules still apply to its tests: the tests of live workload containers stay open with their last findings. Remove the kind from `reportKinds` to close all its tests |
 

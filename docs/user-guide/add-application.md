@@ -69,7 +69,7 @@ Specify the application language and versioning properties:
     * JavaScript - selecting JavaScript allows using React, Vue, Angular, Express, Next.js and Antora frameworks.
     * Python - selecting Python allows using the Python v.3.8, FastAPI, Flask frameworks.
     * Go - selecting Go allows using the Gin and Operator SDK frameworks.
-    * C# - selecting C# allows using the .Net v.10.0 framework.
+    * C# - selecting C# allows using the .Net v.10.0 framework. Its pipelines are disabled by default: enable them with the `edp-tekton.pipelines.deployableResources.cs.dotnet10.0` parameter of the platform chart.
     * Helm - selecting Helm allows using the Helm framework.
     * Other - selecting Other allows extending the default code languages when creating a codebase with the clone/import strategy.
 

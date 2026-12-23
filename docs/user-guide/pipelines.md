@@ -25,6 +25,19 @@ To see the CI/CD Pipelines section, open the KubeRocketCI portal and select the 
 
 ![PipelineRuns list](../assets/user-guide/pipelines/pipelineruns-list.png "PipelineRuns list")
 
+## Saved Views
+
+To return to the same filters of the **PipelineRuns** page, save them as a view:
+
+1. Set the filters, for example **Type** and **Search**.
+2. Click **Add view**, enter a name, and click **Add view** in the dialog.
+
+The view opens as a tab next to **All runs**:
+
+![Saved view of PipelineRuns](../assets/user-guide/pipelines/pipelineruns-saved-views.png "Saved view of PipelineRuns")
+
+The menu of the tab renames or deletes the view, saves changed filters, and copies a link with the filters for your colleagues. The views are stored in your browser only, up to 50 for a cluster.
+
 ## Pipeline Overview
 
 To inspect pipeline details, click the PipelineRun name:
@@ -66,7 +79,7 @@ krci pipelinerun get <pipelinerun-name>
 krci pipelinerun logs <pipelinerun-name> --task <task>
 ```
 
-`pipelinerun get` shows the tasks and steps of a run and, for a failed run, the failed task, the failed step, and the last lines of its log, without opening the Details or Diagram tab. `pipelinerun logs` reads the log of a task, or of one step with `--step`. Add `-o json` to any of these commands to feed the result into a script or an AI agent. These commands need krci 0.21.0 or later.
+`pipelinerun get` shows the tasks and steps of a run and, for a failed run, the failed task, the failed step, and the last lines of its log, without opening the Details or Diagram tab. `pipelinerun logs` reads the log of a task, or of one step with `--step`. Add `-o json` to any of these commands to feed the result into a script or an AI agent.
 
 ## Edit Pipelines/Tasks
 

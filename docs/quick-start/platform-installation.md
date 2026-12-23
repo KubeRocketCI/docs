@@ -87,6 +87,8 @@ To deploy the platform, follow the steps below:
         enabled: true
         className: nginx
       configEnv:
+        # The address that you open in the browser. On another address, the pages do not update by themselves
+        PORTAL_URL: https://krci-portal-krci.127.0.0.1.nip.io:8443
         # No identity provider is used in this guide,
         # so the Portal offers only the service account token login
         OIDC_ISSUER_URL: ""
@@ -95,7 +97,7 @@ To deploy the platform, follow the steps below:
 5. Deploy the platform using the `helm install` command:
 
     ```bash
-    helm install krci epamedp/edp-install --version 3.16.1 --wait -n krci --values values.yaml
+    helm install krci epamedp/edp-install --version 3.17.0 --wait -n krci --values values.yaml
     ```
 
 6. Upon successful deployment of the KubeRocketCI Helm Chart, run the `kubectl port-forward` command to reach the ingress controller:

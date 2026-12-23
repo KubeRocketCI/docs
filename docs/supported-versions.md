@@ -22,16 +22,19 @@ gantt
     title Release Schedule and Lifecycle
 
     section (Under Development)
-    KubeRocketCI 3.17 SNAPSHOT: crit, r47, 2026-10-20, 2026-12-14
+    KubeRocketCI 3.18 SNAPSHOT: crit, r48, 2026-12-17, 2027-04-17
 
     section (Supported)
-    KubeRocketCI 3.16 Release: active, r46, 2026-10-20, 2026-12-14
+    KubeRocketCI 3.17 Release: active, r47, 2026-12-17, 2027-04-17
 
     section (Supported)
-    KubeRocketCI 3.15 Release: active, r45, 2026-08-10, 2026-12-14
+    KubeRocketCI 3.16 Release: active, r46, 2026-10-20, 2027-04-17
 
     section (Supported)
-    KubeRocketCI 3.14 Release: active, r44, 2026-07-14, 2026-12-14
+    KubeRocketCI 3.15 Release: active, r45, 2026-08-10, 2027-04-17
+
+    section (Unsupported)
+    KubeRocketCI 3.14 Release: active, r44, 2026-07-14, 2026-12-17
 
     section (Unsupported)
     KubeRocketCI 3.13 Release: active, r43, 2026-03-27, 2026-10-20
@@ -56,9 +59,10 @@ Get acquainted with the list of the latest releases and component versions on wh
 
 |[Release Version](https://github.com/epam/edp-install/blob/master/RELEASES.md)|Release Date|[EKS Version](https://aws.amazon.com/eks/)|[OpenShift Version](https://github.com/okd-project/okd/releases)|
 |:-:|:-:|:-:|:-:|
+|3.17 |Dec 17, 2026|1.34+|N/A|
 |3.16 |Oct 20, 2026|1.34+|N/A|
 |3.15 |Aug 10, 2026|1.34+|N/A|
-|3.14 |Jul 14, 2026|1.34+|N/A|
+|<span style={{ color: "gray" }}>3.14 </span> |<span style={{ color: "gray" }}>Jul 14, 2026</span>|<span style={{ color: "gray" }}>1.34+</span>|<span style={{ color: "gray" }}>N/A</span>|
 |<span style={{ color: "gray" }}>3.13 </span> |<span style={{ color: "gray" }}>Mar 27, 2026</span>|<span style={{ color: "gray" }}>1.34+</span>|<span style={{ color: "gray" }}>N/A</span>|
 |<span style={{ color: "gray" }}>3.12 </span> |<span style={{ color: "gray" }}>Jul 22, 2025</span>|<span style={{ color: "gray" }}>1.32+</span>|<span style={{ color: "gray" }}>N/A</span>|
 |3.11 |Mar 21, 2025|1.29+|N/A|

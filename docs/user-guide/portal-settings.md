@@ -35,9 +35,9 @@ In the **Manage Namespaces** window, you can view the namespace accessibility co
 
 ## Get Kubeconfig
 
-You can see the kubeconfig file used by the portal by clicking the **Get Kubeconfig** button:
+You can see the kubeconfig file used by the portal by clicking the **Get Kubeconfig** button.
 
-Here you can view the current kubeconfig file and its expiry time. Additionally, you can also copy this kubeconfig file to use it locally. To access KubeRocketCI resources from your local machine, follow the steps below:
+Here you can view the current kubeconfig file and its expiry time. **Download** and **Copy YAML** give you the file to use it locally, and **Copy Token** gives you only the token. To access KubeRocketCI resources from your local machine, follow the steps below:
 
 1. Copy the kubeconfig file from the portal.
 
@@ -52,6 +52,16 @@ export KUBECONFIG=/Users/<username>/.ssh/<filename>
 ```
 
 5. Verify you can access KubeRocketCI resources.
+
+## Connect an AI Assistant
+
+An AI assistant on your computer can use the KubeRocketCI tools of `krci-mcp-server` with your access rights. To connect it:
+
+1. Download `krci-mcp-server` for your platform from the [0.3.0 release](https://github.com/KubeRocketCI/krci-mcp-server/releases/tag/v0.3.0) and place it on your `PATH`. Later versions do not work with KubeRocketCI 3.17.
+
+2. Click **Connect an AI assistant**, select your assistant, **Claude Code**, **VS Code**, or **Codex**, and add the shown configuration to it.
+
+3. Click **Copy Token** and set the token as the `KRCI_TOKEN` environment variable before you start the assistant. The dialog shows when the token expires. After that, copy a new one and start the assistant again.
 
 ## User Details
 

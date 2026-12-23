@@ -59,7 +59,7 @@ List the runs for a specific project and branch, as JSON. For a review run, the 
 krci pipelinerun list --project <project> --branch <branch> --limit 50 -o json
 ```
 
-This is useful for building your own success-rate or duration report outside the dashboard, for example in a daily digest script. One call returns at most 50 runs, newest first; pass the `nextCursor` of the output to `--cursor` to read the next page. `startTime` and `completionTime` of each run give its duration. These commands need krci 0.21.0 or later.
+This is useful for building your own success-rate or duration report outside the dashboard, for example in a daily digest script. One call returns at most 50 runs, newest first; pass the `nextCursor` of the output to `--cursor` to read the next page. `startTime` and `completionTime` of each run give its duration.
 
 ## Related Articles
 

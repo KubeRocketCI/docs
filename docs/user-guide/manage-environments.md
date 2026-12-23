@@ -216,7 +216,7 @@ Get the details of a specific environment within a deployment:
 krci env get <deployment-name> <environment-name>
 ```
 
-List the applications of a deployment with their Argo CD health and sync status in an environment (krci 0.22.0 or later):
+List the applications of a deployment with their Argo CD health and sync status in an environment:
 
 ```
 krci env projects <deployment-name> <environment-name>

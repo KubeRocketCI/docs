@@ -14,7 +14,7 @@ import TabItem from '@theme/TabItem';
   <link rel="canonical" href="https://docs.kuberocketci.io/docs/operator-guide/devsecops/defectdojo" />
 </head>
 
-Install DefectDojo on Kubernetes with Helm and integrate it into KubeRocketCI pipelines for vulnerability management. Once installed, you can enable single sign-on by following the [DefectDojo Microsoft Entra OIDC SSO Setup](../microsoft-entra/defectdojo-oidc-authentication.md) guide.
+Install DefectDojo on Kubernetes with Helm and integrate it into KubeRocketCI pipelines for vulnerability management.
 
 :::info
   It is also possible to install DefectDojo using the add-ons approach. For details, please refer to the [KubeRocketCI addons approach](https://github.com/epam/edp-cluster-add-ons).
@@ -28,13 +28,13 @@ Install DefectDojo on Kubernetes with Helm and integrate it into KubeRocketCI pi
 
 - Kubectl version 1.34.0+ is installed. Please refer to the [Kubernetes official website](https://kubernetes.io/releases/download/) for details.
 - [Helm](https://helm.sh) version 3.19.0+ is installed. Please refer to the [Helm page](https://github.com/helm/helm/releases) on GitHub for details.
-- DefectDojo 3.5.0 is the tested and recommended version (chart 1.9.65); earlier versions may work but are not tested.
+- DefectDojo 3.5.200 is the tested and recommended version (chart 1.9.70); earlier versions may work but are not tested.
 
 ## Installation Options
 
 To install DefectDojo on Kubernetes, deploy the official [DefectDojo Helm chart](https://github.com/DefectDojo/django-DefectDojo/tree/master/helm/defectdojo), which ships the application with its PostgreSQL database and Valkey message broker. KubeRocketCI supports two paths: a GitOps deployment through the [Cluster Add-Ons](https://github.com/epam/edp-cluster-add-ons) repository (recommended, managed by Argo CD), or a direct `helm upgrade --install` with your own values.
 
-Upstream reference: [DefectDojo Helm chart 1.9.65 README](https://github.com/DefectDojo/django-DefectDojo/blob/3.5.0/helm/defectdojo/README.md).
+Upstream reference: [DefectDojo Helm chart 1.9.70 README](https://github.com/DefectDojo/django-DefectDojo/blob/3.5.200/helm/defectdojo/README.md).
 
 :::warning Open Source SSO Limitation
   DefectDojo 3.x open source has **no SSO support**. Keycloak/OIDC integration is available only in DefectDojo Pro. The [DefectDojo Microsoft Entra OIDC SSO Setup](../microsoft-entra/defectdojo-oidc-authentication.md) guide applies to DefectDojo 2.x or DefectDojo Pro only. For open source 3.x, only local username/password login is supported.
@@ -387,12 +387,12 @@ To connect the portal to DefectDojo, follow the steps below:
 
     The upgrade restarts the portal when `configEnv` changes. After a change of the Secret alone, restart the portal.
 
-6. Open **Security** > **Findings** > **Overview** in the portal: the level cards show the findings of the platform. If the page shows `DefectDojo is not connected` or `DefectDojo is unreachable`, see [Feature Is Not Configured](../troubleshooting/feature-not-configured.md) and the [states of the views](../../user-guide/security/security-findings.md#states). If every level shows `No scan data` although scans ran, check that the portal user is an authorized user of the Organization (step 2) and that `DEFECTDOJO_PRODUCT_TYPE` names it (step 5).
+6. Open **Security** > **Findings** > **Findings Overview** in the portal: the **Code**, **Image**, and **Runtime** blocks show the findings of the platform. If the page shows `DefectDojo is not connected` or `DefectDojo is unreachable`, see [Feature Is Not Configured](../troubleshooting/feature-not-configured.md) and the [states of the views](../../user-guide/security/security-findings.md#states). If every level shows `No scan data` although scans ran, check that the portal user is an authorized user of the Organization (step 2) and that `DEFECTDOJO_PRODUCT_TYPE` names it (step 5).
 
-For the **Runtime** findings, install krci-security-operator 0.4.0 or later on every cluster that runs Environments, with the cluster name that the Environments use and `labelTags.namespace` set to `app.edp.epam.com/tenant`. The portal reads the runtime tests by the `report-kind` tag that 0.4.0 writes. See [Cluster Name](./runtime-security-findings.md#cluster-name) and [Label Tags](./runtime-security-findings.md#label-tags).
+For the **Runtime** findings, install krci-security-operator 0.4.0 or later on every cluster that runs Environments. See [Install and Configure](./runtime-security-findings.md#install-and-configure).
 
 :::warning
-  Use one DefectDojo per KubeRocketCI installation. Installations that share one write into the same `<codebase>` product when their codebases have one name. Installations on two clusters also write into the same `in-cluster/<namespace>` products, because each names its own cluster `in-cluster`. Their findings mix.
+  Use one DefectDojo per KubeRocketCI installation. Installations that share one write into the same products, and their findings mix.
 :::
 
 ## Related Articles

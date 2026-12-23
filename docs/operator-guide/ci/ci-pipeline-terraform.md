@@ -35,6 +35,8 @@ Under the hood, Infrastructure codebase type, namely Terraform, looks quite simi
   The commands and their attributes are displayed in the [**.pre-commit-config.yaml**](https://github.com/KubeRocketCI/tmpl-hcl-terraform-terraform/blob/master/.pre-commit-config.yaml) file.
 :::
 
+The stage installs the Terraform version from the `.terraform-version` file of the repository, or 1.5.7 when there is no such file.
+
 To learn more about how to operate with **Infrastructure** codebase type, read the [Add Infrastructure](../../user-guide/add-infrastructure.md) and [Manage Infrastructures](../../user-guide/infrastructure.md) pages.
 
 ## Related Articles

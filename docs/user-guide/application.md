@@ -75,7 +75,7 @@ List the existing applications:
 krci project list --type application -o json | jq -r '.items[].name'
 ```
 
-One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page. This command needs krci 0.22.0 or later.
+One call returns at most 50 projects, or up to 100 with `--limit 100`. When `nextCursor` of the JSON output is not `null`, more projects exist: run the same command with `--cursor <nextCursor>` for the next page.
 
 Get the details of a specific application:
 

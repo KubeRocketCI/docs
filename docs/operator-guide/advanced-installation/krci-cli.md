@@ -33,15 +33,13 @@ place:
 
 ## Install
 
-Install via Homebrew:
+KubeRocketCI 3.17 works with krci 0.25.0. Download the binary for your platform from the
+[0.25.0 release](https://github.com/KubeRocketCI/cli/releases/tag/v0.25.0) and place it on your `PATH`.
 
-```bash
-brew tap kuberocketci/tap
-brew install krci
-```
-
-Alternatively, download a prebuilt binary for your platform from the
-[releases page](https://github.com/KubeRocketCI/cli/releases) and place it on your `PATH`.
+:::note
+  Homebrew (`brew install kuberocketci/tap/krci`) installs the latest krci. Some commands of krci 0.26.0 and later need a later platform
+  than KubeRocketCI 3.17.
+:::
 
 ## Authenticate
 
@@ -75,7 +73,7 @@ group carries over to the next:
 |:-|:-|
 | `auth` | Log in, check session status, log out. |
 | `project` | Inspect registered codebases (applications, libraries, autotests, infrastructures), or build a branch with `project build`. |
-| `branch` | Inspect the branches of a project. |
+| `branch` | Inspect the branches of a project, or create one with `branch create`. |
 | `deployment` | Inspect CD pipelines (CDPipelines) and their deployed state. |
 | `env` | Inspect environments (Stages): health, sync status, quality gates. |
 | `pipelinerun` | Find and inspect pipeline runs, read the log of a task with `pipelinerun logs`, start a run with `pipelinerun start`, or stop runs with `pipelinerun stop`. |
@@ -84,26 +82,13 @@ group carries over to the next:
 | `version` | Print the CLI's own version. |
 
 Almost every command in the CLI is read-only. The exceptions are `krci pipelinerun start`, which
-triggers a Tekton pipeline by name, `krci pipelinerun stop`, which stops pipeline runs, and
+triggers a Tekton pipeline by name, `krci pipelinerun stop`, which stops pipeline runs,
 `krci project build`, which starts the build pipeline of a project branch like the Portal's
-**Build** button. Everything else (creating a codebase, editing a CDPipeline, and similar) remains
+**Build** button, and `krci branch create`, which adds a branch to a project. Everything else (creating a codebase, editing a CDPipeline, and similar) remains
 the Portal's job.
 
-krci 0.22.0 uses Portal API contract 2.6.0 of KubeRocketCI 3.17. With krci 0.22.0 or later,
-these commands need KubeRocketCI 3.17 or later and fail on an earlier platform
-(`pipelinerun list`, `get`, `logs`, and `project build` already with krci 0.21.0):
-
-- `krci project list`, `get`, `build`
-- `krci branch list`, `get`
-- `krci deployment list`, `get`
-- `krci env list`, `get`
-- `krci pipelinerun list`, `get`, `logs`, `start`
-- `krci auth status` with `KRCI_TOKEN`
-
-On an earlier platform, `krci pipelinerun start` creates the run before it fails.
-`krci pipelinerun stop` needs KubeRocketCI 3.16 or later. `krci project deployments`,
-`project versions`, `env projects`, `env pods`, `env events`, `sonar`, and `sca` also work with
-KubeRocketCI 3.15 and 3.16. For the changes in output and flags, see
+krci 0.25.0 uses Portal API contract 3.1.0 of KubeRocketCI 3.17, and most of its commands fail on an
+earlier platform. For the changes in output and flags, see
 [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 Every data-producing command accepts `-o json` in addition to the default table, so the same output a

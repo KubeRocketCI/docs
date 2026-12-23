@@ -26,7 +26,7 @@ The Security section covers security settings, access control, secrets managemen
 
 * **SCA** (Software Composition Analysis) — [Overview](./sca-overview), [Projects](./sca-projects)
 * **SAST** — [SAST](./sca-sast)
-* **Findings** — [Security Findings](./security-findings), [Overview](./container-scanning-overview), [Vulnerabilities](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
+* **Findings** — [Security Findings](./security-findings), [Findings Overview](./container-scanning-overview), [Vulnerabilities](./container-vulnerability-reports), [Exposed Secrets](./container-exposed-secrets)
 * **Namespace Security** — [Configuration Audits](./namespace-configuration-audits), [RBAC Assessments](./namespace-rbac-assessments), [Infrastructure Assessments](./namespace-infrastructure-assessments)
 * **Cluster Security** — [Compliance](./cluster-compliance), [Configuration Audits](./cluster-configuration-audits), [RBAC Assessments](./cluster-rbac-assessments), [Infrastructure Assessments](./cluster-infrastructure-assessments), [Vulnerability Reports](./cluster-vulnerability-reports)
 * **Compliance** — [Configuration Audits](./compliance-configuration-audits), [RBAC Assessments](./compliance-rbac-assessments), [Infrastructure Assessments](./compliance-infrastructure-assessments), [Vulnerability Reports](./compliance-vulnerability-reports)

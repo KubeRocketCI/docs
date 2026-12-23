@@ -225,6 +225,8 @@ For example, the following configuration map contains the following settings:
 
 A new custom configuration map should contain the `nuget.config` file, which overrides the default NuGet configuration.
 
+The .NET 10 SDK refuses a registry with an `http://` address and stops with the error `NU1302`. To use such a registry, add the attribute `allowInsecureConnections="true"` to its `<add>` element in `packageSources`.
+
 For example, the following configuration map contains the `nuget.config` file with the following settings:
 
 - **Snapshots/Releases registry**: Azure DevOps registry.

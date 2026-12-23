@@ -159,7 +159,7 @@ const config: Config = {
           },
           versions: {
             current: {
-              label: '3.17-dev',
+              label: '3.18-dev',
               path: 'next',
             },
           },

@@ -317,14 +317,14 @@ From edp-tekton 0.30.0, the `security`, `image-scan-chart`, and `image-scan-remo
 | `app.edp.epam.com/tenant` | The namespace of the pipeline run, that is, the platform namespace | All |
 | `oci-image` | The normalized image name. See [Image Name Normalization](#image-name-normalization) | Image tests |
 
-The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. Its views of a codebase, such as the **Security Findings** tab of a project, also need the test branch to be a branch of the codebase, so the test of `image-scan-remote`, which has no branch, appears on the **Vulnerabilities** page of the portal only, as do the tests of a deleted branch until you delete them in DefectDojo. A code security test uploaded by an earlier version has no tags, so the portal finds it after the next scan into it. An image test of an earlier version, titled with the scan type only, gets no more scans and keeps its findings until you delete it. See [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
+The tasks also send the commit of the scanned source as the test `commit_hash` when the run passes it. The KubeRocketCI Portal finds the tests of a codebase by these tags. In the views of a project, it shows only the tests of the branches that exist in the platform: the test of `image-scan-remote`, which has no branch, appears on the **Vulnerabilities** page only. For the tests uploaded before 3.17, refer to [Upgrade KubeRocketCI v3.16 to 3.17](../upgrade/upgrade-krci-3.17.md).
 
 ### Engagement Naming Strategy
 
 | Scan Source | Engagement Name | Rationale |
 |:----------:|----------------|-----------|
 | Code security scans | `code-security-{branch}`, where `{branch}` is the `git-source-revision` of the run (`code-security` when the task gets no branch) | One engagement per branch for SAST and secret findings |
-| Container image scans | `image:{image-name}`, where `{image-name}` is the normalized image reference. See [Image Name Normalization](#image-name-normalization) | Reimport selects the test by engagement, scan type, and test title, and `close_old_findings` closes findings only inside that test. One engagement per image keeps the tests of an image together, whatever form its reference is written in. The test title carries the branch, so each branch keeps its own test per scanner, and a scan replaces only the findings of the previous scan of its branch, of any tag. With DefectDojo earlier than 2.56.0, the first scan of a branch also closes the findings of the other branches that its report does not have, until their next scan. The image tag, or `sha256:` and 12 characters of the digest for an image with a digest and no tag, is stored as the test `version` |
+| Container image scans | `image:{image-name}`, where `{image-name}` is the normalized image reference. See [Image Name Normalization](#image-name-normalization) | One engagement per image keeps its tests together. The test title carries the branch, so each branch keeps its own test per scanner, and a scan replaces only the findings of the previous scan of its branch |
 | TAR image scans | `container-security` | Default of the `DD_ENGAGEMENT_NAME` parameter of the `image-scan` task |
 
 #### Image Name Normalization
@@ -345,10 +345,6 @@ The test `version` is the tag. When the reference has a digest and no tag, the v
 | `docker.io/library/nginx:1.27` | `image:nginx` | `1.27` |
 | `docker.io/bitnami/redis:7.4` | `image:bitnami/redis` | `7.4` |
 | `Registry.example.com/Shop/App:1.0` | `image:registry.example.com/shop/app` | `1.0` |
-
-:::note
-  When an image gets a new engagement name after the update to edp-tekton 0.30.0, its next scan writes the new engagement. The engagement under the old name stays in DefectDojo, no scan updates it, and its findings stay active and are counted with the others.
-:::
 
 ### Upload Mechanism
 

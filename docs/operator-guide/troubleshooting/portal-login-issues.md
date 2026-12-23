@@ -62,7 +62,7 @@ A session also ends by itself:
     kubectl logs -n <krci-namespace> deploy/krci-portal | grep -i "oidc\|session\|login"
     ```
 
-2. Make sure the portal opens over HTTPS, and the address in the browser matches the `PORTAL_URL` parameter exactly, including the scheme and the host name, without a trailing path. Set the parameter in the Helm values:
+2. Make sure the portal opens over HTTPS, and the address in the browser matches the `PORTAL_URL` parameter exactly, including the scheme, the host name, and the port, without a trailing path. On another address, the pages also do not update by themselves. Set the parameter in the Helm values:
 
     ```yaml title="values.yaml"
     krci-portal:

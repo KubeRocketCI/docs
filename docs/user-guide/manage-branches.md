@@ -134,6 +134,9 @@ To edit branch properties, follow the steps below:
 
 3. Change the branch options and click **Apply**.
 
+## Stale Branches
+
+A branch that was deleted in Git gets the **Stale** badge, and you cannot build it or start its security scan. The platform checks the branches once a day. If you push the branch to Git again, the badge disappears after the next check. Otherwise, [delete the branch](#delete-branch) in the portal.
 
 ## Build Branch
 

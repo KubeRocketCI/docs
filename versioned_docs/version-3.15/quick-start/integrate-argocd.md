@@ -49,17 +49,14 @@ To install Argo CD, follow the steps below:
           # after domain creation update
           - "argocd-dev.example.com"
 
-        # Disabled for multitenancy env with single instance deployment
-      applicationSet:
-        allowAnyNamespace: true
-        serviceAccount:
-          # -- Annotations applied to created service account
-          annotations: {}
-        extraEnv:
-        - name: ARGOCD_APPLICATIONSET_CONTROLLER_ENABLE_SCM_PROVIDERS
-          value: 'false'
+    applicationSet:
+      # Cluster-wide RBAC, required with applicationsetcontroller.namespaces
+      allowAnyNamespace: true
+      serviceAccount:
+        # -- Annotations applied to created service account
+        annotations: {}
 
-      # we use Keycloak so no DEX is required
+    # we use Keycloak so no DEX is required
     dex:
       enabled: false
 
@@ -73,6 +70,8 @@ To install Argo CD, follow the steps below:
       params:
         server.insecure: true
         applicationsetcontroller.namespaces: krci
+        # Required with applicationsetcontroller.namespaces, unless allowed.scm.providers is set
+        applicationsetcontroller.enable.scm.providers: "false"
         application.namespaces: krci
     ```
 

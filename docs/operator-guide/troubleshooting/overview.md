@@ -20,6 +20,7 @@ Currently, this section covers the following issues:
 - [Container Registry Error](container-registry-error.md)
 - [Sync and Health Status Unknown](sync-health-status-unknown.md)
 - [Codebase Creation Issues](codebase-creation-issues.md)
+- [Git Server Status Errors](git-server-errors.md)
 - [Portal Login and Session Issues](portal-login-issues.md)
 - [Empty Widgets on the Overview Page](forbidden-messages.md)
 - [Feature Is Not Configured](feature-not-configured.md)

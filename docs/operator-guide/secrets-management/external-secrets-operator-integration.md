@@ -29,7 +29,7 @@ KubeRocketCI leverages a variety of secrets to facilitate the integration of dif
 |kaniko-docker-config|.dockerconfigjson|Serialized JSON that follows docker config patterns|edp-tekton|
 |regcred|.dockerconfigjson|Serialized JSON that follows docker config patterns|cd-pipeline-operator|
 |ci-github|id_rsa<br />token<br />secretString|Private key from github repo <br />API token<br />Random string|edp-tekton|
-|ci-gitlab|id_rsa<br />token<br />secretString|Private key from gitlab repo <br />API token<br />Random string|edp-tekton|
+|ci-gitlab|token<br />username<br />secretString|API token<br />`oauth2`. The `edp-install` chart adds this key to the Secret that it creates.<br />Random string|edp-tekton|
 |ci-bitbucket|id_rsa<br />token<br />secretString|Private key from bitbucket repo <br />API token<br />Random string|edp-tekton|
 |ci-jira|username<br />password|Jira username <br />Jira password|edp-codebase-operator|
 |ci-sonarqube|token<br />url|SonarQube token<br />SonarQube URL|edp-tekton|
@@ -283,7 +283,7 @@ In order to [Install KubeRocketCI](../install-kuberocketci.md), a list of passwo
         },
         "ci-gitlab":
         {
-          "id_rsa": "id-rsa-key",
+          "username": "oauth2",
           "token": "gitlab-token",
           "secretString": "XXXXXXXXXXXX"
         },

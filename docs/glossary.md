@@ -58,6 +58,6 @@ To help you navigate the platform more effectively, familiarize yourself with th
  |                                |**PV (Persistent Volume)** - a cluster resource that captures the details of the storage implementation and has an independent lifecycle of any individual pod.|
  |                                |**PVC (Persistent Volume Claim)** - a user request for storage that can request specific size and access mode. PV resources are consumed by PVCs.|
  |                                |**Route** - a resource in OpenShift that allows getting the external access to the pushed application.|
- |                                |**Secret** - an object that stores and manages all the sensitive information (e.g. passwords, tokens, and SSH keys).|
+ |                                |**Secret** - an object that stores and manages all the sensitive information (e.g. passwords and tokens).|
  |                                |**Service** - an external connection point with Pod that is responsible for the network. A specific Service is connected to a specific Pod using labels and redirects all the requests to Pod as well.|
  |                                |**Site** - a route component (link name) that is created from the indicated application name and applies automatically the project name and a wildcard DNS record.|

@@ -92,7 +92,9 @@ There are multiple ways to deploy KubeRocketCI:
           gitServers:
             github:
               gitProvider: github
-              host: github.com
+              url: https://github.com
+              secretRef:
+                name: ci-github
               webhook:
                 skipWebhookSSLVerification: false
               eventListener:
@@ -116,7 +118,9 @@ There are multiple ways to deploy KubeRocketCI:
           gitServers:
             gitlab:
               gitProvider: gitlab
-              host: gitlab.com
+              url: https://gitlab.com
+              secretRef:
+                name: ci-gitlab
               webhook:
                 skipWebhookSSLVerification: false
               eventListener:
@@ -178,18 +182,19 @@ There are multiple ways to deploy KubeRocketCI:
                     cpu: 50m
                     memory: 64Mi
               gitProvider: gerrit
-              gitUser: edp-ci
-              host: gerrit.edp
-              nameSshKeySecret: gerrit-ciuser-sshkey
+              url: https://gerrit.example.com
+              secretRef:
+                name: ci-gerrit
               quickLink:
                 host: gerrit.example.com
-              sshPort: <gerrit_port>
               webhook:
                 skipWebhookSSLVerification: false
         ...
         ```
       </TabItem>
     </Tabs>
+
+    Each `gitServers` entry needs `url` and `secretRef.name`. `url` is `https://<host>`, or `https://<host>:<port>` for a port other than 443. The Secret has the keys `token`, `username` and `secretString`, see [Add Git Server](../user-guide/add-git-server.md#integration-procedure). The Gerrit operator creates the `ci-gerrit` Secret.
 
     Gerrit server can be deployed as a part of KubeRocketCI platform when the Gerrit is enabled.
     For more details on how to integrate KubeRocketCI with GitLab or GitHub, please refer to the [Add GitServer](../user-guide/add-git-server.md) page.
@@ -272,7 +277,9 @@ There are multiple ways to deploy KubeRocketCI:
       gitServers:
         github:
           gitProvider: github
-          host: github.com
+          url: https://github.com
+          secretRef:
+            name: ci-github
           webhook:
             skipWebhookSSLVerification: false
           eventListener:

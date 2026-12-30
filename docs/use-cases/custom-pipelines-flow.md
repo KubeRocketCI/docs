@@ -358,7 +358,7 @@ To deliver custom Tekton pipelines to the cluster, follow these steps:
     kuberocketci-pipelines:
       enable: true
       namespace: <krci-namespace>
-      repoUrl: ssh://git@github.com:22/<account-name>/tekton-custom-pipelines.git
+      repoUrl: https://github.com/<account-name>/tekton-custom-pipelines.git
     ```
 
 2. Commit and push the changes to the repository.

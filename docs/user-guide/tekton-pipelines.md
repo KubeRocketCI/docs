@@ -203,14 +203,14 @@ To trigger a security, test, and release pipeline, follow the steps below:
         ```bash
         params:
           - name: git-source-url
-            value: git@github.com:<username>/orders-processing.git
+            value: https://github.com/<username>/orders-processing.git
           - name: git-source-revision
             value: main
           - name: CODEBASE_NAME
             value: orders-processing
         ```
 
-        * **git-source-url**: Git or HTTPS address of the Git repository where the application code is stored.
+        * **git-source-url**: HTTPS address of the Git repository where the application code is stored.
         * **git-source-revision**: Git branch of the repository.
         * **CODEBASE_NAME**: Enter the name of the codebase you want to scan.
       </TabItem>
@@ -219,7 +219,7 @@ To trigger a security, test, and release pipeline, follow the steps below:
         ```bash
         params:
           - name: git-source-url
-            value: git@github.com:<username>/orders-processing.git
+            value: https://github.com/<username>/orders-processing.git
           - name: git-source-revision
             value: main
           - name: makefile-target
@@ -228,7 +228,7 @@ To trigger a security, test, and release pipeline, follow the steps below:
             value: epamedp/maven-java21-make:0.1.3
         ```
 
-        * **git-source-url**: Git or HTTPS address of the Git repository where the autotests are stored.
+        * **git-source-url**: HTTPS address of the Git repository where the autotests are stored.
         * **git-source-revision**: Git branch of the repository.
         * **makefile-target**: Enter one of the targets specified in the make file of your autotests.
         * **base-image**: Specify the container image that will be used to run your autotests.

@@ -28,7 +28,7 @@ To view the current Git Server, you can open Portal **Configuration** -> **Git S
 
 
 * **Git Server status and name** - displays the Git Server status, which depends on the Git Server integration status (Success/Failed).
-* **Git Server properties** - displays the Git Server type, its host address, username, SSH/HTTPS port, public and private SSH keys. See [Add Git Server](add-git-server.md#integration-procedure) for the SSH host key verification requirement that applies when a private SSH key is configured.
+* **Git Server properties** - displays the Git Server type, its host address, username, SSH/HTTPS port, public and private SSH keys.
 * **Learn more** - opens the "Manage Git Servers" documentation page.
 * **Undo/Save changes** - these buttons apply or revert changes made to the Git Server.
 * **+ Add Git Server** - add a new blank to specify the new Git Server's parameters.
@@ -46,10 +46,10 @@ Portal 0.9.0 (KubeRocketCI 3.16.0) let you name a Git Server freely, and stored 
 
 ## View Authentication Data
 
-To view the authentication data used to connect to the Git server, click the **eye** icon in the corresponding field, or read the Secret that the Git Server names in its `spec.nameSshKeySecret` field:
+To view the authentication data used to connect to the Git server, click the **eye** icon in the corresponding field, or read the Secret that the Git Server names in its `spec.secretRef.name` field:
 
   ```bash
-  kubectl get secret "$(kubectl get gitserver <git_server_name> -n krci -o jsonpath='{.spec.nameSshKeySecret}')" -n krci -o yaml
+  kubectl get secret "$(kubectl get gitserver <git_server_name> -n krci -o jsonpath='{.spec.secretRef.name}')" -n krci -o yaml
   ```
 
 ## Delete Git Server

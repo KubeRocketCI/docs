@@ -1,6 +1,6 @@
 ---
 title: "Add Git Server"
-description: "Step-by-step guide on integrating GitLab, GitHub, or Bitbucket with KubeRocketCI for seamless CI/CD workflows, including SSH key generation, API token creation, and secret setup."
+description: "Connect KubeRocketCI to GitHub, GitLab or Bitbucket: create the access token and the Git Server secret, then add the Git Server over HTTPS."
 sidebar_label: "Add Git Server"
 ---
 <!-- markdownlint-disable MD025 -->
@@ -24,13 +24,7 @@ This guide provides a step-by-step procedure for integrating KubeRocketCI with V
 
 To integrate KubeRocketCI with appropriate VCS, follow the steps below:
 
-1. Generate an SSH key pair and add a public key to your [GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent), [GitLab](https://docs.gitlab.com/ee/user/ssh.html), or [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification) account.
-
-    ```bash
-    ssh-keygen -t ed25519 -C "email@example.com"
-    ```
-
-2. Generate access token for [GitLab](https://docs.gitlab.com/ee/user/profile/personal_access_tokens.html) or [GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token) account with read/write access to the API. Both personal and project access tokens are applicable.
+1. Generate access token for [GitLab](https://docs.gitlab.com/ee/user/profile/personal_access_tokens.html) or [GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token) account with read/write access to the API.
 For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api-token/), generate an API token with the required permissions.
 
     <Tabs
@@ -69,17 +63,38 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
       </TabItem>
 
       <TabItem value="gitlab">
-      To create access token in GitLab, follow the steps below:
+
+      **Prepare GitLab**
+
+      Choose the token class:
+
+      |Token class|Repository access|Create a new project|Import a project|
+      |:-|:-|:-|:-|
+      |Personal access token|Projects of the user|Yes|Yes|
+      |Group access token|Projects of the group|Yes, in the group|Yes|
+      |Project access token|One project|No|Yes, that project only|
+
+      Each token needs the following:
+
+      * The `api` scope. The `write_repository` scope adds nothing to it.
+      * The **Maintainer** role or higher on each project. With the Developer role, webhooks and protected branches fail.
+      * Permission in the protected branch and protected tag rules. KubeRocketCI pushes with the identity of the token.
+
+      :::note
+        The `api` scope grants full API access, which also lets KubeRocketCI post pipeline result comments as merge request notes. No additional scope is needed for that feature.
+      :::
+
+      :::note
+        The token classes are tested on self-managed GitLab CE 19.5.8. They are not tested on gitlab.com, on GitLab EE, or with a group access token on a subgroup.
+      :::
+
+      To create a personal access token:
 
       * Log in to GitLab.
       * In the top-right corner, click the avatar and select **Settings**.
       * On the **User Settings** menu, select **Access Tokens**.
       * Choose a name and an optional expiry date for the token.
       * In the **Scopes** block, select the **api** scope for the token.
-
-      :::note
-        The `api` scope grants full API access, which also lets KubeRocketCI post pipeline result comments as merge request notes. No additional scope is needed for that feature.
-      :::
 
         ![Personal access tokens](../assets/operator-guide/scopes.png "Personal access tokens")
 
@@ -89,17 +104,63 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
         Make sure to save the access token as there will not be any ability to access it once again.
       :::
 
-      In case you want to create a project access token instead of a personal one, take the following steps:
+      To create a group or project access token:
 
-      * Log in to GitLab and navigate to the project.
-      * On the **User Settings** menu, select *Access Tokens*.
+      * Log in to GitLab and navigate to the group or the project.
+      * On the **Settings** menu, select **Access Tokens**.
       * Choose a name and an optional expiry date for the token.
       * Choose a role: *Owner* or *Maintainer*.
       * In the **Scopes** block, select the *api* scope for the token.
 
         ![Project access tokens](../assets/operator-guide/scopes-project.png "Project access tokens")
 
-      * Click the **Create project access token** button.
+      * Click the button that creates the token.
+
+      **Create the Git Server Secret**
+
+      The Secret of a Git Server has the label `app.edp.epam.com/secret-type: repository` and the following keys:
+
+      |Key|Value for GitLab|
+      |:-|:-|
+      |token|The access token, with no newline at its end|
+      |username|`oauth2`|
+      |secretString|A random string. It is the webhook secret.|
+
+      If `externalSecrets.enabled` is set in `edp-install`, the chart creates `ci-gitlab`. Do not create it with `kubectl`. Set `gitlab-config.token` and `gitlab-config.secretString` in the store secret that `externalSecrets.manageGitProviderSecretsName` names.
+
+      Otherwise, create the Secret with `kubectl` when you add the Git Server with Helm or YAML. Run the first command, paste the token and press **Enter**. Then run the other commands:
+
+      ```bash
+      read -rs GITLAB_TOKEN
+      ```
+
+      ```bash
+      kubectl create secret generic ci-gitlab --namespace krci \
+        --from-file=token=<(printf %s "$GITLAB_TOKEN") \
+        --from-literal=username=oauth2 \
+        --from-literal=secretString="$(openssl rand -hex 32)"
+      kubectl label secret ci-gitlab --namespace krci app.edp.epam.com/secret-type=repository
+      unset GITLAB_TOKEN
+      ```
+
+      Add `gitlab` to the `global.gitProviders` value of the platform. Without it, the Git Server starts no pipelines.
+
+      Then add the Git Server with the `gitServers` value of the [platform installation](../operator-guide/install-kuberocketci.md), or apply a `GitServer` resource. `url` is `https://<host>`, or `https://<host>:<port>` for a port other than 443:
+
+      ```yaml title="gitserver.yaml"
+      apiVersion: v2.edp.epam.com/v1
+      kind: GitServer
+      metadata:
+        name: gitlab
+        namespace: krci
+      spec:
+        gitProvider: gitlab
+        url: https://gitlab.example.com
+        secretRef:
+          name: ci-gitlab
+      ```
+
+      If you added the Git Server with Helm or YAML, skip step 2.
       </TabItem>
 
       <TabItem value="bitbucket">
@@ -147,7 +208,7 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
       </TabItem>
     </Tabs>
 
-3. Enable integration in KubeRocketCI:
+2. Enable integration in KubeRocketCI:
 
     :::warning
     For integration with **Bitbucket**, the **token** field must contain the base64-encoded string `<atlassian-account-email>:<api-token>`. Note the following:
@@ -173,11 +234,7 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
     * **Skip Webhook SSL Verification** – (optional) enable this to skip TLS/SSL verification for webhook requests (e.g., for self-signed certificates in development). Not recommended for production.
     * **Disable Tekton Resources** – (optional) enable this to prevent KubeRocketCI from creating Tekton pipeline resources (e.g., Pipelines, Tasks) for this Git server. Use when you manage Tekton resources externally.
     * **Private SSH Key** – the content of the private SSH key (the one that corresponds to the public key you added to GitHub/GitLab/Bitbucket). Paste the full key including the `-----BEGIN OPENSSH PRIVATE KEY-----` and `-----END OPENSSH PRIVATE KEY-----` lines.
-    * **Token** – the token you generated in step 2.
-
-    :::note
-    When the Git Server credentials secret contains an `id_rsa` key, `edp-codebase-operator` verifies the server's SSH host key against the operator's `ssh-known-hosts` ConfigMap before connecting. The host keys for `github.com`, `gitlab.com`, `bitbucket.org`, and `ssh.bitbucket.org` are pre-seeded by default. For self-hosted Git servers, add the host key to the `knownHosts.entries` Helm value of the `edp-codebase-operator` chart before adding the Git Server, otherwise the Git Server reports a connection error over SSH. This verification cannot be disabled.
-    :::
+    * **Token** – the token you generated in step 1.
 
     :::info
     Bitbucket Cloud: set **Host** to `bitbucket.org`, and allow outbound TCP port `22` to `ssh.bitbucket.org`. Requires KubeRocketCI 3.16.1 or later, see [Upgrade KubeRocketCI v3.15 to 3.16](../operator-guide/upgrade/upgrade-krci-3.16.md).

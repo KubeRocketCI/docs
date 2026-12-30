@@ -1034,7 +1034,7 @@ GitServer is the Schema for the gitservers API.
         <td>
           GitServerSpec defines the desired state of GitServer.<br/>
         </td>
-        <td>false</td>
+        <td>true</td>
       </tr><tr>
         <td><b><a href="#gitserverstatus">status</a></b></td>
         <td>object</td>
@@ -1061,35 +1061,27 @@ GitServerSpec defines the desired state of GitServer.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>gitHost</b></td>
+        <td><b><a href="#gitserverspecsecretref">secretRef</a></b></td>
+        <td>object</td>
+        <td>
+          SecretRef references the GitServer secret in the namespace of the GitServer.
+          Git operations use HTTPS only.
+          Required keys:
+            - token: Git provider access token, used as the HTTPS Git password and the API token.
+              GitHub: a GitHub App installation token. Gerrit: the HTTP credential of the user. Bitbucket: the raw API token.
+            - username: Git user for HTTPS
+            - secretString: Webhook secret for validating webhook requests<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>url</b></td>
         <td>string</td>
         <td>
-          <br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>httpsPort</b></td>
-        <td>integer</td>
-        <td>
-          <br/>
-          <br/>
-            <i>Format</i>: int32<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>nameSshKeySecret</b></td>
-        <td>string</td>
-        <td>
-          <br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>sshPort</b></td>
-        <td>integer</td>
-        <td>
-          <br/>
-          <br/>
-            <i>Format</i>: int32<br/>
+          URL is the address of the Git server: `https://host` or `https://host:port`.
+          The host is a DNS name in lower case with at least one letter, an IPv4 address or an IPv6 address in brackets.
+          The port is from 1 to 65535 and not 443.
+          No credentials, path, final slash, query or fragment.
+          With gitProvider bitbucket it is `https://bitbucket.org`.<br/>
         </td>
         <td>true</td>
       </tr><tr>
@@ -1103,19 +1095,20 @@ GitServerSpec defines the desired state of GitServer.
         </td>
         <td>false</td>
       </tr><tr>
-        <td><b>gitUser</b></td>
-        <td>string</td>
-        <td>
-          GitUser is a user name for git server.<br/>
-          <br/>
-            <i>Default</i>: git<br/>
-        </td>
-        <td>false</td>
-      </tr><tr>
         <td><b>skipWebhookSSLVerification</b></td>
         <td>boolean</td>
         <td>
           SkipWebhookSSLVerification is a flag to skip webhook tls verification.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>tektonDisabled</b></td>
+        <td>boolean</td>
+        <td>
+          TektonDisabled disables creation of Tekton EventListener and associated
+          Ingress/Route resources for this GitServer.
+          Use this when the git provider's native CI (e.g. GitLab CI, GitHub Actions)
+          is used instead of Tekton, or when webhook endpoints are managed externally.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -1126,6 +1119,37 @@ GitServerSpec defines the desired state of GitServer.
           If not set, a new EventListener and Ingress will be created and used for webhooks.<br/>
         </td>
         <td>false</td>
+      </tr></tbody>
+</table>
+
+### GitServer.spec.secretRef
+
+<sup><sup>[↩ Parent](#gitserverspec)</sup></sup>
+
+SecretRef references the GitServer secret in the namespace of the GitServer.
+Git operations use HTTPS only.
+Required keys:
+  - token: Git provider access token, used as the HTTPS Git password and the API token.
+    GitHub: a GitHub App installation token. Gerrit: the HTTP credential of the user. Bitbucket: the raw API token.
+  - username: Git user for HTTPS
+  - secretString: Webhook secret for validating webhook requests
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the Secret.<br/>
+        </td>
+        <td>true</td>
       </tr></tbody>
 </table>
 

@@ -84,7 +84,7 @@ To enable Add-Ons, it is necessary to have the configured Argo CD, and connect a
 
 1. Create a fork of the [Add-Ons repository](https://github.com/epam/edp-cluster-add-ons) in your personal Git account.
 
-2. Align **repoUrl** in [/clusters/core/apps/values.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/clusters/core/apps/values.yaml#L14), [/clusters/core/bootstrap-addons.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/clusters/core/bootstrap-addons.yaml#L16) and **repoSource** in the [/argo-cd/templates/appProjectCore.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/argo-cd/templates/appProjectCore.yaml#L36), [/argo-cd/templates/appProjectCore.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/argo-cd/templates/appProjectKRCI.yaml#L55) files of the repository, specify the SSH URL of your fork. For GitHub, replace `kuberocketci` with your `<github_account_name>`.
+2. Set the HTTPS URL of your fork in **repoUrl** in [/clusters/core/apps/values.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/clusters/core/apps/values.yaml) and in [/clusters/core/bootstrap-addons.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/clusters/core/bootstrap-addons.yaml). Set the [AppProject source repositories](https://github.com/epam/edp-cluster-add-ons/blob/main/argo-cd/README.md#appproject-source-repositories) in [/argo-cd/values.yaml](https://github.com/epam/edp-cluster-add-ons/blob/main/argo-cd/values.yaml): `appProjects.core.sourceRepos` and `appProjects.krci.sourceRepos`, for example `https://<host>/<group>/**`. A new list replaces the default list. If you enable `kuberocketci-pipelines`, also set an HTTPS URL in its **repoUrl**, and add an entry for that repository to `core`.
 
 3. Clone a forked add-ons repository to your local machine and install pre-configured **Argo CD** Helm chart from `/argo-cd` folder using the command below:
 
@@ -100,32 +100,30 @@ kubectl port-forward -n argocd service/argo-cd-argocd-server 65080:80
 
 This will forward the Argo CD service to `http://localhost:65080` on your local machine. Open this URL in your browser to access the Argo CD interface.
 
-5. As soon as Helm chart is deployed, open your Argo CD endpoint and navigate to **Settings** -> **Repositories**. Connect your repository where you have the values.yaml files changed by clicking the **+ CONNECT REPO** button:
+5. If your fork is private, give Argo CD access to it. In an editor, write a read-only token to the file `~/argocd-token`, then run:
 
-    ![Connect the forked repository](../assets/operator-guide/addons-overview/argo_cd_connect_repo.png "Connect the forked repository")
+    ```bash
+    tr -d '\r\n' < ~/argocd-token |
+      kubectl create secret generic argocd-bootstrap-repo -n argocd \
+        --from-literal=type=git \
+        --from-literal=url="https://<host>/<group>/" \
+        --from-literal=username="<username>" \
+        --from-file=password=/dev/stdin
+    kubectl label secret argocd-bootstrap-repo -n argocd argocd.argoproj.io/secret-type=repo-creds
+    rm ~/argocd-token
+    ```
 
-6. In the appeared window, fill in the following fields and click the **CONNECT** button:
+    For GitLab, the user name is `oauth2`. The token is a group or personal access token with the `read_repository` scope and the role **Reporter** or higher. For Gerrit, GitHub, and Bitbucket, see [Argo CD Integration](cd/argocd-integration.md#argo-cd-configuration).
 
-    - Choose your connection method - `VIA SSH`
-    - Name - `addons-demo` (optional)
-    - Project - select project
-    - Repository URL - enter the `SSH URL` of your forked repository (ssh://git@github.com:22/`<github_account_name>`/edp-cluster-add-ons.git)
+    For a Git server with a private CA, also add its [CA certificate](cd/argocd-integration.md#argo-cd-configuration), even if your fork is public.
 
-    ![Repository parameters](../assets/operator-guide/addons-overview/argo_cd_repo_fields.png "Repository parameters")
-
-7. As soon as the repository is connected, the new item will appear in the repository list:
-
-    ![Connected repository](../assets/operator-guide/addons-overview/argo_cd_connected_repo.png "Connected repository")
-
-8. Apply the add-ons management application manifest and open **Application** tab:
+6. Apply the add-ons management application manifest and open **Application** tab:
 
     ```bash
     kubectl apply -f edp-cluster-add-ons/clusters/core/bootstrap-addons.yaml -n argocd
     ```
 
-    ![Applications list](../assets/operator-guide/addons-overview/argo_cd_application_list.png "Applications list")
-
-9. Click the **addon-core** application to open its details:
+7. Click the **addon-core** application to open its details:
 
     ![Add-ons management menu](../assets/operator-guide/addons-overview/argo_cd_app_of_apps.png "Add-ons management menu")
 

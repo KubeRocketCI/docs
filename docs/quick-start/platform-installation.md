@@ -1,6 +1,6 @@
 ---
 title: "Install KubeRocketCI: Helm Quick Start on Kubernetes"
-description: "Install KubeRocketCI on any Kubernetes cluster: prerequisites, Helm deployment, and first login to the Portal UI. A step-by-step quick start."
+description: "Install KubeRocketCI on a Kubernetes cluster: prerequisites, Helm deployment, and first login to the Portal UI. A step-by-step quick start."
 sidebar_label: "Install KubeRocketCI"
 ---
 <!-- markdownlint-disable MD025 -->
@@ -10,7 +10,7 @@ sidebar_label: "Install KubeRocketCI"
 
 # Install KubeRocketCI
 
-To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, and the NGINX Ingress Controller) and then install the platform itself with Helm on any Kubernetes cluster. This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
+To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, and the NGINX Ingress Controller) and then install the platform itself with Helm on a Kubernetes cluster of a [supported version](../supported-versions.md). This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
 
 <div style={{ display: 'flex', justifyContent: 'center' }}>
 <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/ILlY4niCWeU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="allowfullscreen"></iframe>

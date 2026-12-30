@@ -51,7 +51,7 @@ By concentrating our support on the last three versions, we prioritize staying c
 
 This support model not only fosters innovation but also enables us to deliver a secure, high-performing, and dependable KubeRocketCI that meets the dynamic needs of our users and exceeds expectations for reliability and functionality.
 
-Get acquainted with the list of the latest releases and component versions on which the platform is tested and verified:
+Get acquainted with the list of the latest releases and component versions on which the platform is tested and verified. The **EKS Version** column gives the lowest Kubernetes version that each release supports. The row of a release in development is not a test result.
 
 :::tip Professional Services
   You can leverage our [professional services](https://kuberocketci.io/pricing) to upgrade your platform to the latest version or perform migration from Unsupported to Supported versions.
@@ -59,6 +59,7 @@ Get acquainted with the list of the latest releases and component versions on wh
 
 |[Release Version](https://github.com/epam/edp-install/blob/master/RELEASES.md)|Release Date|[EKS Version](https://aws.amazon.com/eks/)|[OpenShift Version](https://github.com/okd-project/okd/releases)|
 |:-:|:-:|:-:|:-:|
+|3.18 |In development|1.34+|N/A|
 |3.17 |Dec 17, 2026|1.34+|N/A|
 |3.16 |Oct 20, 2026|1.34+|N/A|
 |3.15 |Aug 10, 2026|1.34+|N/A|

@@ -164,7 +164,7 @@ With External Secrets Operator, do not patch the Secret: the operator can remove
 The commands of this section are not tested on a platform.
 :::
 
-1. Check the scopes of your API token. 3.18 also needs `delete:webhook:bitbucket` and `read:pipeline:bitbucket`. You cannot add a scope to an existing token: if one is missing, create a new token.
+1. Check the [scopes of your API token](../../user-guide/add-git-server.md#integration-procedure). 3.18 also needs `delete:webhook:bitbucket` and `read:pipeline:bitbucket`. You cannot add a scope to an existing token: if one is missing, create a new token.
 2. Create the Secret `ci-bitbucket-https`. It gets the `secretString` of `ci-bitbucket`, so the existing webhooks stay valid.
 
     To use the token of `ci-bitbucket`, run this command. It prints no value:
@@ -319,7 +319,7 @@ Prepare the changes of custom Tekton resources now, and apply them together with
 - **Gerrit.** Replace the Task `gerrit-ssh-cmd` with `gerrit-set-review`.
 - **Status Tasks.** Pass the host or the HTTPS clone URL to each step that uses `github-set-status`, `gitlab-set-status`, or `bitbucket-set-status`. The Tasks have no default host.
 - **Submodules.** The 3.18 `git-clone` Task has no SSH key. Before the upgrade, use a relative URL in `.gitmodules`, on each active branch. An `https://` URL works only after [Step 11](#step-11-required-upgrade): the 3.17 build has no HTTPS credential.
-- **Ansible deploy.** The built-in pipeline `deploy-ansible` is removed. To continue with Ansible, create a [custom deploy pipeline](../cd/customize-deploy-pipeline.md) with its own name that clones the GitOps repository over HTTPS, and select it for each Environment that uses `deploy-ansible`. Ansible can still connect to the target hosts with the Secret `cd-ansible-ssh-key`. `deploy-ansible-awx` stays.
+- **Ansible deploy.** The built-in pipeline `deploy-ansible` is removed. To continue with Ansible, create a [custom deploy pipeline](../cd/deploy-rpm.md#custom-pipeline-approach) with its own name that clones the GitOps repository over HTTPS, and select it for each Environment that uses `deploy-ansible`. Ansible can still connect to the target hosts with the Secret `cd-ansible-ssh-key`. `deploy-ansible-awx` stays.
 
 **Check:** the commands of [Step 2](#step-2-required-find-the-ssh-data) for Stages and submodules print nothing.
 

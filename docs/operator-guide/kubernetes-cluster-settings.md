@@ -18,7 +18,7 @@ import TabItem from '@theme/TabItem';
 
 Make sure the cluster meets the following conditions:
 
-1. Kubernetes cluster is installed with minimum 2 worker nodes with total capacity 8 Cores and 32Gb RAM.
+1. Kubernetes cluster of a [supported version](../supported-versions.md) is installed with minimum 2 worker nodes with total capacity 8 Cores and 32Gb RAM.
 
 2. Machine with [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) is installed with a cluster-admin access to the Kubernetes cluster.
 

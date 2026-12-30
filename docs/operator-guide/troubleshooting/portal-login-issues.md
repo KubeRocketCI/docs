@@ -97,7 +97,7 @@ A session also ends by itself:
     | Message | Solution |
     |---------|----------|
     | `The service account token was rejected by the cluster. Verify the token is valid and not expired.` | Create a new token: `kubectl create token <service-account> -n <namespace> --duration=24h`. |
-    | `The cluster does not support SelfSubjectReview. This requires Kubernetes 1.28+ (GA) or 1.26+ (beta).` | The portal validates the token with the SelfSubjectReview API. Update the cluster, or use the Keycloak sign-in. |
+    | `The cluster does not support SelfSubjectReview. This requires Kubernetes 1.28+ (GA) or 1.26+ (beta).` | The portal validates the token with the SelfSubjectReview API. Update the cluster to a [supported version](../../supported-versions.md), or use the Keycloak sign-in. |
     | `Failed to validate the service account token against the cluster.` | The portal cannot reach the Kubernetes API. Check the portal log and the network connection. |
 
 ## Related Articles

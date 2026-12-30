@@ -395,6 +395,7 @@ const sidebars: SidebarsConfig = {
             'operator-guide/troubleshooting/container-registry-error',
             'operator-guide/troubleshooting/sync-health-status-unknown',
             'operator-guide/troubleshooting/codebase-creation-issues',
+            'operator-guide/troubleshooting/git-server-errors',
             'operator-guide/troubleshooting/environment-creation',
             'operator-guide/troubleshooting/portal-login-issues',
             'operator-guide/troubleshooting/forbidden-messages',

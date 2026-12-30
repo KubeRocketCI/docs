@@ -20,7 +20,7 @@ GitFusion enhances the developer experience by facilitating automated discovery 
 ## Installation
 
 :::warning
-When integrating GitFusion with Bitbucket repositories, ensure your Bitbucket API token includes the `account:read` permission scope. Detailed instructions for configuring Bitbucket API tokens with appropriate permissions are available in the [Add Git Server](../../user-guide/add-git-server.md) documentation.
+For Bitbucket, the API token needs the scopes listed in [Add Git Server](../../user-guide/add-git-server.md).
 :::
 
 To enable the GitFusion integration in KubeRocketCI, follow the steps below:

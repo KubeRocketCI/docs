@@ -144,7 +144,9 @@ There are multiple ways to deploy KubeRocketCI:
           gitServers:
             bitbucket:
               gitProvider: bitbucket
-              host: bitbucket.org
+              url: https://bitbucket.org
+              secretRef:
+                name: ci-bitbucket
               webhook:
                 skipWebhookSSLVerification: false
               eventListener:

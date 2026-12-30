@@ -332,6 +332,31 @@ for GitHub, GitLab, Bitbucket, or Gerrit integrations. The credential template m
 
 Once Argo CD is successfully integrated, KubeRocketCI user can utilize Argo CD to deploy [CD pipelines](../../user-guide/add-cd-pipeline.md).
 
+## Argo CD Credential for Bitbucket
+
+Argo CD reads a Bitbucket Cloud repository over HTTPS with a repository credential template for the workspace. Use a separate API token for Argo CD. The token of the GitServer Secret also works. A token with the `read:repository:bitbucket` scope only is not tested. If this is your first repository credential, use the Secret name `argocd-bootstrap-repo` in place of `argocd-bitbucket`.
+
+1. Run the first command, paste the token and press **Enter**:
+
+    ```bash
+    read -rs BITBUCKET_TOKEN
+    ```
+
+2. Create the credential:
+
+    ```bash
+    printf %s "$BITBUCKET_TOKEN" |
+      kubectl create secret generic argocd-bitbucket -n argocd \
+        --from-literal=type=git \
+        --from-literal=url="https://bitbucket.org/<workspace>/" \
+        --from-literal=username=x-bitbucket-api-token-auth \
+        --from-file=password=/dev/stdin
+    kubectl label secret argocd-bitbucket -n argocd argocd.argoproj.io/secret-type=repo-creds
+    unset BITBUCKET_TOKEN
+    ```
+
+3. Add the entry `https://bitbucket.org/<workspace>/*` to `sourceRepos` of the AppProject.
+
 ## Check Argo CD Integration (Optional)
 
 This section provides the information on how to test the integration with Argo CD and is not mandatory to be followed.

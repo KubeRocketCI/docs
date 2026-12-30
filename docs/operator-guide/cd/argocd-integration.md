@@ -1,6 +1,6 @@
 ---
 title: "Argo CD Integration"
-description: "Guide on integrating Argo CD with KubeRocketCI for GitOps-based deployments, including setup instructions for Keycloak OIDC authentication."
+description: "Connect Argo CD to your Git server over HTTPS for KubeRocketCI: repository credentials, private CA certificates, AppProject settings and Keycloak SSO."
 sidebar_label: "Argo CD Integration"
 ---
 <!-- markdownlint-disable MD025 -->
@@ -31,10 +31,6 @@ KubeRocketCI uses the HA deployment with the cluster-admin permissions, to minim
 single Argo CD instance across multiple KubeRocketCI Tenants. Please follow [the installation instructions](../install-argocd.md) to deploy Argo CD.
 
 ## Integration
-
-See a diagram below for the details:
-
-![edp-argocd](../../assets/operator-guide/edp-argocd.png "Argo CD Diagram")
 
 - Argo CD is deployed in a separate `argocd` namespace.
 - Argo CD uses a `cluster-admin` role for managing cluster-scope resources.
@@ -95,102 +91,113 @@ Now that Argo CD is integrated, it is time to configure it properly. To configur
       </TabItem>
     </Tabs>
 
-2. Add a [credential template](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/#private-repositories)
-for GitHub, GitLab, Bitbucket, or Gerrit integrations. The credential template must be created for each Git Server.
+2. Add a repository credential for each Git server. Argo CD reads the repositories over HTTPS. A [credential template](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/#credential-templates) gives one user name and token to each repository whose URL starts with its `url`.
+
+    * `url` starts with `https://` and ends with `/`. It has a port only if the port is not 443.
+    * `url` is the `spec.url` of the GitServer with a final slash, or a longer prefix for one group, for example `https://gitlab.example.com/my-group/`.
+    * Argo CD uses the credential with the longest matching prefix.
+    * Use a separate read-only token for Argo CD. The token of the GitServer Secret also works.
+    * When the token expires, running workloads stay and new deploys fail.
+
+    Use a different Secret name for each credential.
 
     <Tabs
-      defaultValue="github"
+      defaultValue="gitlab"
       values={[
-        {label: 'GitHub/GitLab/Bitbucket', value: 'github'},
-        {label: 'Gerrit', value: 'gerrit'}
+        {label: 'GitLab', value: 'gitlab'},
+        {label: 'Gerrit', value: 'gerrit'},
+        {label: 'GitHub', value: 'github'},
+        {label: 'Bitbucket', value: 'bitbucket'}
       ]}>
 
-      <TabItem value="github">
+      <TabItem value="gitlab">
 
-      Generate an SSH key pair and add a public key to GitLab, GitHub, or Bitbucket account.
+      The user name is `oauth2`. The token is a personal, group or project access token with the `read_repository` scope and the role **Reporter** or higher. A project access token reads one project only: for a `url` of a group, use a group or personal access token.
 
-      :::warning
-        Use an additional GitHub/GitLab User to access a repository. For example:<br />
-          - GitHub, add a User to a repository with a "Read" role.<br />
-          - GitLab, add a User to a repository with a "Guest" role.
-      :::
+      1. In an editor, write the token to the file `~/argocd-token`.
+      2. Create the Secret and delete the file:
 
-      ```bash
-      ssh-keygen -t ed25519 -C "email@example.com" -f argocd
-      ```
-
-      Copy SSH private key to Argo CD namespace.
-
-      ```bash
-      KRCI_NAMESPACE="krci"
-      VCS_HOST="<github.com_or_gitlab.com_or_ssh.bitbucket.org>"
-      ACCOUNT_NAME="<ACCOUNT_NAME>"
-      URL="ssh://git@${VCS_HOST}:22/${ACCOUNT_NAME}"
-
-      kubectl create secret generic ${KRCI_NAMESPACE} -n argocd \
-        --from-file=sshPrivateKey=argocd \
-        --from-literal=url="${URL}"
-      kubectl label --overwrite secret ${KRCI_NAMESPACE} -n argocd "argocd.argoproj.io/secret-type=repo-creds"
-      ```
-
-      For Bitbucket Cloud, use `ssh.bitbucket.org`. For an existing secret, see [Upgrade KubeRocketCI v3.15 to 3.16](../upgrade/upgrade-krci-3.16.md).
+          ```bash
+          tr -d '\r\n' < ~/argocd-token |
+            kubectl create secret generic argocd-bootstrap-repo -n argocd \
+              --from-literal=type=git \
+              --from-literal=url="https://<host>/<group>/" \
+              --from-literal=username=oauth2 \
+              --from-file=password=/dev/stdin &&
+          kubectl label secret argocd-bootstrap-repo -n argocd argocd.argoproj.io/secret-type=repo-creds &&
+          rm ~/argocd-token
+          ```
 
       </TabItem>
 
       <TabItem value="gerrit">
-        Copy existing SSH private key for Gerrit to Argo CD namespace.
 
-        ```bash
-        KRCI_NAMESPACE="krci"
-        GERRIT_PORT=$(kubectl get gerrit gerrit -n ${KRCI_NAMESPACE} -o jsonpath='{.spec.sshPort}')
-        GERRIT_ARGOCD_SSH_KEY_NAME="gerrit-ciuser-sshkey"
-        GERRIT_URL=$(echo "ssh://edp-ci@gerrit.${KRCI_NAMESPACE}:${GERRIT_PORT}" | base64)
-        kubectl get secret ${GERRIT_ARGOCD_SSH_KEY_NAME} -n ${KRCI_NAMESPACE} -o json | jq 'del(.data.username,.metadata.annotations,.metadata.creationTimestamp,.metadata.labels,.metadata.resourceVersion,.metadata.uid,.metadata.ownerReferences)' | jq '.metadata.namespace = "argocd"' | jq --arg name "${KRCI_NAMESPACE}" '.metadata.name = $name' | jq --arg url "${GERRIT_URL}" '.data.url = $url' | jq '.data.sshPrivateKey = .data.id_rsa' | jq 'del(.data.id_rsa,.data."id_rsa.pub")' | kubectl apply -f -
-        kubectl label --overwrite secret ${KRCI_NAMESPACE} -n argocd "argocd.argoproj.io/secret-type=repo-creds"
-        ```
+      The Gerrit operator creates the read-only account `argocd` and keeps its HTTP password in the Secret `gerrit-argocd-password`. The `url` of the credential is the `spec.url` of the Gerrit GitServer with a final slash.
+
+      ```bash
+      GERRIT_URL=$(kubectl get gitserver gerrit -n krci -o jsonpath='{.spec.url}')
+      kubectl get secret gerrit-argocd-password -n krci -o jsonpath='{.data.password}' | base64 -d |
+        kubectl create secret generic argocd-bootstrap-repo -n argocd \
+          --from-literal=type=git \
+          --from-literal=url="${GERRIT_URL}/" \
+          --from-literal=username=argocd \
+          --from-file=password=/dev/stdin
+      kubectl label secret argocd-bootstrap-repo -n argocd argocd.argoproj.io/secret-type=repo-creds
+      ```
+
+      </TabItem>
+
+      <TabItem value="github">
+
+      Argo CD connects to GitHub with a GitHub App. To create the credential by hand, see [GitHub App Credential](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/#github-app-credential) in the Argo CD documentation. With the add-ons repository and External Secrets Operator, see [GitHub App Credentials](https://github.com/epam/edp-cluster-add-ons/blob/main/argo-cd/README.md#github-app-credentials-https).
+
+      </TabItem>
+
+      <TabItem value="bitbucket">
+
+      See [Argo CD Credential for Bitbucket](#argo-cd-credential-for-bitbucket).
+
       </TabItem>
     </Tabs>
 
-3. Add [SSH Known hosts](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/#unknown-ssh-hosts)
-   for GitHub, GitLab, Bitbucket, or Gerrit integration.
+3. For a Git server with a private CA, add its CA certificate to Argo CD. The key is the host name, with no scheme and no port. Skip this step for a public CA.
 
     <Tabs
-      defaultValue="github"
+      defaultValue="addons"
       values={[
-        {label: 'GitHub/GitLab/Bitbucket', value: 'github'},
-        {label: 'Gerrit', value: 'gerrit'}
+        {label: 'Add-ons chart', value: 'addons'},
+        {label: 'ConfigMap', value: 'configmap'}
       ]}>
 
-      <TabItem value="github">
-        Add GitHub, GitLab, or Bitbucket host to Argo CD config map with known hosts. For Bitbucket Cloud, set `VCS_HOST` to `ssh.bitbucket.org`.
+      <TabItem value="addons">
 
-        ```bash
-        KRCI_NAMESPACE="krci"
-        VCS_HOST="<VCS_HOST>"
-        KNOWN_HOSTS_FILE="/tmp/ssh_known_hosts"
-        ARGOCD_KNOWN_HOSTS_NAME="argocd-ssh-known-hosts-cm"
+      Add the certificate to `argo-cd/values.yaml`, then run `helm upgrade argocd argo-cd/ -n argocd`:
 
-        rm -f ${KNOWN_HOSTS_FILE}
-        kubectl get cm ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd -o jsonpath='{.data.ssh_known_hosts}' > ${KNOWN_HOSTS_FILE}
-        ssh-keyscan ${VCS_HOST} >> ${KNOWN_HOSTS_FILE}
-        kubectl create configmap ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd --from-file ${KNOWN_HOSTS_FILE} -o yaml --dry-run=client | kubectl apply -f -
-        ```
+      ```yaml title="argo-cd/values.yaml"
+      argo-cd:
+        configs:
+          tls:
+            certificates:
+              gitlab.example.com: |
+                -----BEGIN CERTIFICATE-----
+                <CA certificate>
+                -----END CERTIFICATE-----
+      ```
+
       </TabItem>
 
-      <TabItem value="gerrit">
-        Add Gerrit host to Argo CD config map with known hosts
+      <TabItem value="configmap">
 
-        ```bash
-        KRCI_NAMESPACE="krci"
-        KNOWN_HOSTS_FILE="/tmp/ssh_known_hosts"
-        ARGOCD_KNOWN_HOSTS_NAME="argocd-ssh-known-hosts-cm"
-        GERRIT_PORT=$(kubectl get gerrit gerrit -n ${KRCI_NAMESPACE} -o jsonpath='{.spec.sshPort}')
+      Run `kubectl edit configmap argocd-tls-certs-cm -n argocd` and add the key to `data`:
 
-        rm -f ${KNOWN_HOSTS_FILE}
-        kubectl get cm ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd -o jsonpath='{.data.ssh_known_hosts}' > ${KNOWN_HOSTS_FILE}
-        kubectl exec -it deployment/gerrit -n ${KRCI_NAMESPACE} -- ssh-keyscan -p ${GERRIT_PORT} gerrit.${KRCI_NAMESPACE} >> ${KNOWN_HOSTS_FILE}
-        kubectl create configmap ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd --from-file ${KNOWN_HOSTS_FILE} -o yaml --dry-run=client | kubectl apply -f -
-        ```
+      ```yaml
+      data:
+        gitlab.example.com: |
+          -----BEGIN CERTIFICATE-----
+          <CA certificate>
+          -----END CERTIFICATE-----
+      ```
+
       </TabItem>
     </Tabs>
 
@@ -227,15 +234,24 @@ for GitHub, GitLab, Bitbucket, or Gerrit integrations. The credential template m
       namespaceResourceWhitelist:
       - group: '*'
         kind: '*'
-      # enable access only for specific git server. The example below 'krci' - it is namespace where KubeRocketCI deployed
+      # enable access only for specific git servers. Add one entry for each
       sourceRepos:
-        - ssh://git@github.com/*
+        - https://gitlab.example.com/<group>/**
       # enable capability to deploy objects from namespaces
       sourceNamespaces:
         - krci
     ```
 
-5. Check that your new **Repository**, **Known Hosts**, and **AppProject** are added to the Argo CD UI.
+    In `sourceRepos`, `*` does not match `/` and `**` does. GitLab subgroups need `**`. If the port is not 443, the entry has the port.
+
+    With the add-ons chart, set the entries in `appProjects.krci.sourceRepos`. `helm upgrade` does not change an existing AppProject. Patch it:
+
+    ```bash
+    kubectl patch appproject krci -n argocd --type=json \
+      -p='[{"op":"add","path":"/spec/sourceRepos/-","value":"https://<host>/<group>/**"}]'
+    ```
+
+5. Check that your repository credential and **AppProject** are in the Argo CD UI.
 
 6. Generate Argo CD project token for deploy integration:
 
@@ -384,9 +400,10 @@ This section provides the information on how to test the integration with Argo C
                 - name: image.repository
                   value: image-repo
             path: deploy-templates
-            # github/gitlab example ssh://git@github.com/<github_account_name>/<repository_name>.git
-            # gerrit example ssh://<gerrit_user>@gerrit.krci:30007/<repository_name>.git
-            repoURL: ssh://git@github.com/krci/demo.git
+            # github/gitlab example https://github.com/<github_account_name>/<repository_name>.git
+            # gerrit example https://gerrit.example.com/<repository_name>.git
+            # The AppProject must permit this URL in sourceRepos
+            repoURL: https://gitlab.example.com/<group>/demo.git
             targetRevision: master
           syncPolicy:
             syncOptions:

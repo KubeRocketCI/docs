@@ -28551,9 +28551,11 @@ Each GitServer is down from [Step 9](#step-9-required-apply-the-gitserver-crd-ed
 1. Confirm that the platform runs **3.17.x**, and write down the revision of the Helm release:
 
     ```bash title="Check the installed platform version"
-    kubectl get configmap krci-config -n <namespace> -o jsonpath='{.data.edp_version}'
+    kubectl get configmap krci-config -n <namespace> -o jsonpath='{.data.edp_version}{"\n"}'
     helm list -n <namespace>
     ```
+
+    `edp_version` is the version of `edp-install`. If you installed the component charts as separate releases, check the chart versions in the output of `helm list`.
 
 2. Check that the cluster runs a Kubernetes version that 3.18 supports, see [Supported Versions](../../supported-versions.md). The 3.18 GitServer CRD needs it.
 3. For GitLab, use GitLab 15.5 or later.
@@ -28612,7 +28614,7 @@ git grep -nE 'url[[:space:]]*=[[:space:]]*(ssh:|git:|[^/:[:space:]]+@)' -- .gitm
 | Custom `TriggerTemplate`, `TriggerBinding`, `Trigger`, `EventListener`, `Pipeline`, or `Task` | [Step 7](#step-7-required-if-applicable-update-custom-pipelines-submodules-and-environments) |
 | Submodule, or Environment with `deploy-ansible` | [Step 7](#step-7-required-if-applicable-update-custom-pipelines-submodules-and-environments) |
 | Secret with `id_rsa` | Keep the key now. Remove it in [Step 14](#step-14-recommended-remove-the-ssh-keys-and-credentials) |
-| Secret that a GitServer owns | A deletion of the GitServer also deletes the Secret. To keep the Secret, remove the owner reference |
+| Secret that a GitServer owns | A deletion of the GitServer also deletes the Secret, also after the upgrade: 3.18 does not remove the owner. To keep the Secret, remove the owner reference |
 
 ## Step 3. (Required) Prepare the Git Server Secrets
 
@@ -28704,7 +28706,7 @@ Do not name the SSH Secret `gerrit-ciuser-sshkey` in `secretRef`. 3.17 uses it: 
 
 ## Step 4. (Required if applicable) Prepare the CA Certificate (edp-install)
 
-Applies if a Git server uses a certificate of a private CA. The platform components read the CA from the Secret `custom-ca-certificates` in the platform namespace, key `ca.crt`.
+Applies if a Git server uses a certificate of a private CA. The platform components read the CA from the Secret `custom-ca-certificates` in the platform namespace, key `ca.crt`. See [Custom Certificates](../advanced-installation/custom-certificates.md).
 
 1. Create the Secret before the upgrade. With the CA values and without the Secret, the Pods do not start.
 
@@ -28830,7 +28832,7 @@ Prepare the changes of custom Tekton resources now, and apply them together with
 ## Step 8. (Informational) Breaking Changes and Deprecations
 
 - The 3.18 GitServer CRD requires `spec.url` and `spec.secretRef`. It does not have the 3.17 fields `gitHost`, `httpsPort`, `sshPort`, `gitUser`, and `nameSshKeySecret` — see [Step 9](#step-9-required-apply-the-gitserver-crd-edp-codebase-operator) and [Step 10](#step-10-required-set-url-and-secretref-on-each-gitserver).
-- `kubectl apply` refuses a GitServer manifest with a 3.17 field: `strict decoding error: unknown field "spec.gitHost"` — see [Step 10](#step-10-required-set-url-and-secretref-on-each-gitserver).
+- `kubectl apply` refuses a GitServer manifest with a 3.17 field. The message can be long, because it can contain the full object. It ends with `strict decoding error: unknown field "spec.gitHost"` — see [Step 10](#step-10-required-set-url-and-secretref-on-each-gitserver).
 - The Secret of a GitServer needs `token`, `username`, and `secretString` — see [Step 3](#step-3-required-prepare-the-git-server-secrets).
 - The status of a GitServer comes from an authenticated API call. A wrong or expired token gives `connected: false`.
 - A GitHub GitServer requires a GitHub App, and a Bitbucket token is no longer base64 encoded — see [Step 3](#step-3-required-prepare-the-git-server-secrets).
@@ -28857,7 +28859,13 @@ Before the window:
     helm show chart epamedp/edp-install --version 3.18.0
     ```
 
-5. Stop the builds. Tell the teams not to push, merge, or create Codebases and Environments until the window ends. Wait until no build, review, or deploy is running.
+5. Find the chart objects that you changed with `kubectl`, for example a patched Task. With Helm 4, they stop the upgrade with a conflict. Move the changes to your values, or write them down: the upgrade replaces them.
+
+    ```bash title="Find chart objects that were changed with kubectl"
+    kubectl get tasks,pipelines,triggertemplates,triggerbindings,deployments,configmaps -n <namespace> -o json --show-managed-fields | jq -r '.items[] | select(.metadata.annotations["meta.helm.sh/release-name"]) | select(any(.metadata.managedFields[]; .manager | test("^kubectl(-(patch|edit|replace|set|client-side-apply))?$"))) | .kind + "/" + .metadata.name'
+    ```
+
+6. Stop the builds. Tell the teams not to push, merge, or create Codebases and Environments until the window ends. Wait until no build, review, or deploy is running.
 
 Then do Steps 9, 10, and 11 directly after each other.
 
@@ -28875,7 +28883,9 @@ kubectl replace -f https://raw.githubusercontent.com/epam/edp-gerrit-operator/v2
 
 With Argo CD, turn off the automatic sync of the `in-cluster-kuberocketci` Application, if it is on, and do not sync the Application before [Step 11](#step-11-required-upgrade): a sync of the 3.17 chart applies the 3.17 CRDs again. This order is not tested with Argo CD.
 
-**Check:** `kubectl get gitservers -n <namespace>` shows the column `URL` in place of `HOST`.
+**Check:** `kubectl get gitservers -n <namespace>` shows the column `URL` in place of `HOST`. `CONNECTED` can stay `true` for some seconds. Then each GitServer shows the error `failed to get secret : resource name may not be empty`. This error is expected until [Step 11](#step-11-required-upgrade).
+
+Do not use the status of the Codebases as a check in the window: a Codebase can stay available while its GitServer is down.
 
 **If skipped:** the command of [Step 10](#step-10-required-set-url-and-secretref-on-each-gitserver) prints `unknown field` warnings and changes nothing, and the 3.17 CRD refuses the GitServers of the 3.18 chart.
 
@@ -28938,7 +28948,8 @@ Add the values of [Step 4](#step-4-required-if-applicable-prepare-the-ca-certifi
   defaultValue="addons"
   values={[
     {label: 'edp-cluster-add-ons (recommended)', value: 'addons'},
-    {label: 'Helm', value: 'helm'}
+    {label: 'Helm', value: 'helm'},
+    {label: 'Component charts', value: 'components'}
   ]}>
 
   <TabItem value="addons">
@@ -28987,6 +28998,23 @@ Add the values of [Step 4](#step-4-required-if-applicable-prepare-the-ca-certifi
   ```
 
   </TabItem>
+
+  <TabItem value="components">
+
+  For component charts that you installed as separate releases. The versions are in the dependencies of the `edp-install` 3.18.0 chart. A component chart has no first level in its values: `edp-tekton.gitServers` of this guide is `gitServers` in the values of `edp-tekton`.
+
+  Upgrade the charts in this order:
+
+  ```bash title="Upgrade the component charts"
+  helm upgrade codebase-operator epamedp/codebase-operator --version <version> -f codebase-operator.yaml -n <namespace> --timeout 10m --wait
+  helm upgrade cd-pipeline-operator epamedp/cd-pipeline-operator --version <version> -f cd-pipeline-operator.yaml -n <namespace> --timeout 10m --wait
+  helm upgrade edp-tekton epamedp/edp-tekton --version <version> -f edp-tekton.yaml -n <namespace> --timeout 10m --wait
+  helm upgrade gitfusion epamedp/gitfusion --version <version> -f gitfusion.yaml -n <namespace> --timeout 10m --wait
+  ```
+
+  Then upgrade your other platform charts.
+
+  </TabItem>
 </Tabs>
 
 The chart refuses a wrong `gitServers` entry. It names the first wrong entry only:
@@ -29008,7 +29036,7 @@ For Bitbucket with External Secrets Operator, put the API token into the store d
 kubectl annotate externalsecret ci-bitbucket -n <namespace> force-sync=$(date +%s) --overwrite
 ```
 
-**Check:** all Pods are `Running`, and each GitServer shows `CONNECTED` `true`. The maintenance window ends here.
+**Check:** all Pods are `Running`, and each GitServer shows `CONNECTED` `true`. The GitServers can need about 30 seconds after the upgrade to connect. The maintenance window ends here.
 
 **If skipped:** each GitServer stays down: the 3.17 components do not work with the 3.18 GitServer CRD.
 
@@ -29056,7 +29084,7 @@ kubectl get deployment -n <namespace> \
 kubectl get gitservers -n <namespace>
 ```
 
-For a failed GitServer, read `status.error`. `<host>` can include a port.
+For a failed GitServer, read `status.error`. `<host>` can include a port. For more errors, see [Git Server Status Errors](../troubleshooting/git-server-errors.md).
 
 | Status error | Correction |
 |:-|:-|
@@ -29155,6 +29183,8 @@ With External Secrets Operator, check that the `ci-gitlab` Secret has `id_rsa` a
 
     A GitServer of the chart values gets its old fields from the `edp-tekton` chart. Until the operator is back, the GitServers can show `has no url` and `has no secretRef`. If Helm 4 stops with a conflict, see [Step 11](#step-11-required-upgrade).
 
+    Then make your own changes of the 3.17 chart objects again, for example a patched Task. The upgrade and this step replace them with the chart content, and builds that need them fail.
+
 5. Put the old fields back on each GitServer that has an empty `HOST` column. These are the GitServers outside the chart values. A GitServer of the chart values can also have an empty column if [Step 11](#step-11-required-upgrade) did not complete. Take the values from `gitservers-3.17.yaml`:
 
     ```bash title="Return a GitServer to SSH"
@@ -29178,11 +29208,20 @@ To upgrade again, repeat the steps from [Step 9](#step-9-required-apply-the-gits
 
 | Case | Effect |
 |:-|:-|
-| Each GitServer, from [Step 9](#step-9-required-apply-the-gitserver-crd-edp-codebase-operator) until [Step 11](#step-11-required-upgrade) ends | Down. Reviews, builds, and changes of Codebases do not work. The 3.18 CRD hides the old fields from the 3.17 components, which do not read `url` and `secretRef` |
+| Each GitServer, from [Step 9](#step-9-required-apply-the-gitserver-crd-edp-codebase-operator) until [Step 11](#step-11-required-upgrade) ends | Down. Reviews, builds, branch lists, and changes of Codebases do not work. The 3.18 CRD hides the old fields from the 3.17 components, which do not read `url` and `secretRef` |
 | A GitServer without `url` and `secretRef` after [Step 11](#step-11-required-upgrade) | Down until you set both fields |
 | Deploys of existing Environments on Gerrit of the Gerrit operator | Fail from [Step 11](#step-11-required-upgrade) until you do [Step 12](#step-12-required-if-applicable-rewrite-the-applicationsets) |
 | Running applications | Not affected |
 | Webhook events during the window | Can be lost. Send them again from the Git server |
+
+Example from a small test cluster with four GitServers and component charts, with prepared commands and the images on the node:
+
+| Procedure | GitServers connected again | Last chart done |
+|:-|:-|:-|
+| Upgrade, from [Step 9](#step-9-required-apply-the-gitserver-crd-edp-codebase-operator) | After 22 seconds | After 63 seconds |
+| Rollback, from the CRD change | After 68 seconds | After 67 seconds |
+
+Plan more time: image downloads and corrections make the window longer.
 
 ---
 

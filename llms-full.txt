@@ -6500,6 +6500,31 @@ for GitHub, GitLab, Bitbucket, or Gerrit integrations. The credential template m
 
 Once Argo CD is successfully integrated, KubeRocketCI user can utilize Argo CD to deploy [CD pipelines](../../user-guide/add-cd-pipeline.md).
 
+## Argo CD Credential for Bitbucket
+
+Argo CD reads a Bitbucket Cloud repository over HTTPS with a repository credential template for the workspace. Use a separate API token for Argo CD. The token of the GitServer Secret also works. A token with the `read:repository:bitbucket` scope only is not tested. If this is your first repository credential, use the Secret name `argocd-bootstrap-repo` in place of `argocd-bitbucket`.
+
+1. Run the first command, paste the token and press **Enter**:
+
+    ```bash
+    read -rs BITBUCKET_TOKEN
+    ```
+
+2. Create the credential:
+
+    ```bash
+    printf %s "$BITBUCKET_TOKEN" |
+      kubectl create secret generic argocd-bitbucket -n argocd \
+        --from-literal=type=git \
+        --from-literal=url="https://bitbucket.org/<workspace>/" \
+        --from-literal=username=x-bitbucket-api-token-auth \
+        --from-file=password=/dev/stdin
+    kubectl label secret argocd-bitbucket -n argocd argocd.argoproj.io/secret-type=repo-creds
+    unset BITBUCKET_TOKEN
+    ```
+
+3. Add the entry `https://bitbucket.org/<workspace>/*` to `sourceRepos` of the AppProject.
+
 ## Check Argo CD Integration (Optional)
 
 This section provides the information on how to test the integration with Argo CD and is not mandatory to be followed.
@@ -11930,7 +11955,7 @@ GitFusion enhances the developer experience by facilitating automated discovery 
 ## Installation
 
 :::warning
-When integrating GitFusion with Bitbucket repositories, ensure your Bitbucket API token includes the `account:read` permission scope. Detailed instructions for configuring Bitbucket API tokens with appropriate permissions are available in the [Add Git Server](../../user-guide/add-git-server.md) documentation.
+For Bitbucket, the API token needs the scopes listed in [Add Git Server](../../user-guide/add-git-server.md).
 :::
 
 To enable the GitFusion integration in KubeRocketCI, follow the steps below:
@@ -14863,7 +14888,9 @@ There are multiple ways to deploy KubeRocketCI:
           gitServers:
             bitbucket:
               gitProvider: bitbucket
-              host: bitbucket.org
+              url: https://bitbucket.org
+              secretRef:
+                name: ci-bitbucket
               webhook:
                 skipWebhookSSLVerification: false
               eventListener:
@@ -20382,7 +20409,7 @@ KubeRocketCI leverages a variety of secrets to facilitate the integration of dif
 |regcred|.dockerconfigjson|Serialized JSON that follows docker config patterns|cd-pipeline-operator|
 |ci-github|id_rsatokensecretString|Private key from github repo API tokenRandom string|edp-tekton|
 |ci-gitlab|tokenusernamesecretString|API token`oauth2`. The `edp-install` chart adds this key to the Secret that it creates.Random string|edp-tekton|
-|ci-bitbucket|id_rsatokensecretString|Private key from bitbucket repo API tokenRandom string|edp-tekton|
+|ci-bitbucket|tokenusernamesecretString|API token`x-bitbucket-api-token-auth`. The `edp-install` chart adds this key to the Secret that it creates.Random string|edp-tekton|
 |ci-jira|usernamepassword|Jira username Jira password|edp-codebase-operator|
 |ci-sonarqube|tokenurl|SonarQube tokenSonarQube URL|edp-tekton|
 |ci-nexus|usernamepasswordurl|Nexus usernameNexus passwordNexus URL|edp-tekton|
@@ -28639,7 +28666,7 @@ With External Secrets Operator, do not patch the Secret: the operator can remove
 The commands of this section are not tested on a platform.
 :::
 
-1. Check the scopes of your API token. 3.18 also needs `delete:webhook:bitbucket` and `read:pipeline:bitbucket`. You cannot add a scope to an existing token: if one is missing, create a new token.
+1. Check the [scopes of your API token](../../user-guide/add-git-server.md#integration-procedure). 3.18 also needs `delete:webhook:bitbucket` and `read:pipeline:bitbucket`. You cannot add a scope to an existing token: if one is missing, create a new token.
 2. Create the Secret `ci-bitbucket-https`. It gets the `secretString` of `ci-bitbucket`, so the existing webhooks stay valid.
 
     To use the token of `ci-bitbucket`, run this command. It prints no value:
@@ -28794,7 +28821,7 @@ Prepare the changes of custom Tekton resources now, and apply them together with
 - **Gerrit.** Replace the Task `gerrit-ssh-cmd` with `gerrit-set-review`.
 - **Status Tasks.** Pass the host or the HTTPS clone URL to each step that uses `github-set-status`, `gitlab-set-status`, or `bitbucket-set-status`. The Tasks have no default host.
 - **Submodules.** The 3.18 `git-clone` Task has no SSH key. Before the upgrade, use a relative URL in `.gitmodules`, on each active branch. An `https://` URL works only after [Step 11](#step-11-required-upgrade): the 3.17 build has no HTTPS credential.
-- **Ansible deploy.** The built-in pipeline `deploy-ansible` is removed. To continue with Ansible, create a [custom deploy pipeline](../cd/customize-deploy-pipeline.md) with its own name that clones the GitOps repository over HTTPS, and select it for each Environment that uses `deploy-ansible`. Ansible can still connect to the target hosts with the Secret `cd-ansible-ssh-key`. `deploy-ansible-awx` stays.
+- **Ansible deploy.** The built-in pipeline `deploy-ansible` is removed. To continue with Ansible, create a [custom deploy pipeline](../cd/deploy-rpm.md#custom-pipeline-approach) with its own name that clones the GitOps repository over HTTPS, and select it for each Environment that uses `deploy-ansible`. Ansible can still connect to the target hosts with the Secret `cd-ansible-ssh-key`. `deploy-ansible-awx` stays.
 
 **Check:** the commands of [Step 2](#step-2-required-find-the-ssh-data) for Stages and submodules print nothing.
 
@@ -33523,6 +33550,8 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
       ```
 
       If you added the Git Server with Helm or YAML, skip step 2.
+
+      If the status of the Git Server shows an error, see [Git Server Status Errors](../operator-guide/troubleshooting/git-server-errors.md).
       </TabItem>
 
       <TabItem value="bitbucket">
@@ -33547,15 +33576,16 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
 
       * In the **Select scopes** section, select the required scopes for the token. The following scopes are required for KubeRocketCI integration:
 
-        - `read:account` - to read user account information.
         - `admin:repository:bitbucket` - to manage repositories.
         - `read:repository:bitbucket` - to read repository data.
         - `write:repository:bitbucket` - to write repository data, including commit build statuses.
         - `read:pullrequest:bitbucket` - to read pull request information.
         - `write:pullrequest:bitbucket` - to post pipeline result comments on pull requests.
         - `read:webhook:bitbucket` - to read webhook configurations.
-        - `read:workspace:bitbucket` - to enable Git resource discovery in the KubeRocketCI portal.
         - `write:webhook:bitbucket` - to create and manage webhooks.
+        - `delete:webhook:bitbucket` - to delete the webhook when you delete a codebase.
+        - `read:workspace:bitbucket` - to check the connection and to list workspaces.
+        - `read:pipeline:bitbucket` - to list the Bitbucket pipelines of a repository.
 
         ![Select scopes](../assets/operator-guide/git-servers/bitbucket-select-scopes.png "Select scopes")
 
@@ -33567,20 +33597,65 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
 
         ![Copy token](../assets/operator-guide/git-servers/bitbucket-copy-token.png "Copy token")
 
+      KubeRocketCI supports Atlassian API tokens for Bitbucket Cloud.
+
+      **Create the Git Server Secret**
+
+      The Secret of a Git Server has the label `app.edp.epam.com/secret-type: repository` and the following keys:
+
+      |Key|Value for Bitbucket|
+      |:-|:-|
+      |token|The API token as Bitbucket shows it, with no newline at its end. Do not encode it.|
+      |username|`x-bitbucket-api-token-auth`|
+      |secretString|A random string. It is the webhook secret.|
+
+      If `externalSecrets.enabled` is set in `edp-install`, the chart creates `ci-bitbucket`. Do not create it with `kubectl`. Set `bitbucket-config.token` and `bitbucket-config.secretString` in the store secret that `externalSecrets.manageGitProviderSecretsName` names.
+
+      Otherwise, create the Secret with `kubectl` when you add the Git Server with Helm or YAML. Run the first command, paste the token and press **Enter**. Then run the other commands:
+
+      ```bash
+      read -rs BITBUCKET_TOKEN
+      ```
+
+      ```bash
+      kubectl create secret generic ci-bitbucket --namespace krci \
+        --from-file=token=<(printf %s "$BITBUCKET_TOKEN") \
+        --from-literal=username=x-bitbucket-api-token-auth \
+        --from-literal=secretString="$(openssl rand -hex 32)"
+      kubectl label secret ci-bitbucket --namespace krci app.edp.epam.com/secret-type=repository
+      unset BITBUCKET_TOKEN
+      ```
+
+      Add `bitbucket` to the `global.gitProviders` value of the platform. Then add the Git Server with the `gitServers` value of the [platform installation](../operator-guide/install-kuberocketci.md), or apply a `GitServer` resource. For Bitbucket, `url` is `https://bitbucket.org`:
+
+      ```yaml title="gitserver.yaml"
+      apiVersion: v2.edp.epam.com/v1
+      kind: GitServer
+      metadata:
+        name: bitbucket
+        namespace: krci
+      spec:
+        gitProvider: bitbucket
+        url: https://bitbucket.org
+        secretRef:
+          name: ci-bitbucket
+      ```
+
+      Bitbucket sends webhooks to public addresses only.
+
+      To deploy from Bitbucket repositories, also add the [Argo CD credential for Bitbucket](../operator-guide/cd/argocd-integration.md#argo-cd-credential-for-bitbucket).
+
+      If you added the Git Server with Helm or YAML, skip the step that enables the integration.
+
+      If the status of the Git Server shows an error, see [Git Server Status Errors](../operator-guide/troubleshooting/git-server-errors.md).
+
       </TabItem>
     </Tabs>
 
 2. Enable integration in KubeRocketCI:
 
     :::warning
-    For integration with **Bitbucket**, the **token** field must contain the base64-encoded string `<atlassian-account-email>:<api-token>`. Note the following:
-
-    * Use your **Atlassian account email** as the username part (not your Bitbucket nickname). A wrong identifier results in a silent `401 Unauthorized`.
-    * Encode the value with the `-n` flag — it is **mandatory**. A trailing newline makes the credential invalid and produces an `Invalid Authorization header` error.
-
-    ```bash
-    echo -n "jane.doe@example.com:ATATT3xFf...your-api-token" | base64
-    ```
+    For **Bitbucket**, the token is the API token as Bitbucket shows it. Do not encode it.
     :::
 
     To enable integration with the selected VCS, it is necessary to add a new Git Server in KubeRocketCI portal.
@@ -33599,7 +33674,7 @@ For [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/create-an-api
     * **Token** – the token you generated in step 1.
 
     :::info
-    Bitbucket Cloud: set **Host** to `bitbucket.org`, and allow outbound TCP port `22` to `ssh.bitbucket.org`. Requires KubeRocketCI 3.16.1 or later, see [Upgrade KubeRocketCI v3.15 to 3.16](../operator-guide/upgrade/upgrade-krci-3.16.md).
+    Bitbucket Cloud: set **Host** to `bitbucket.org`.
     :::
 
     Click **Save** to create the Git Server. As a result, you will be able to create codebases using an integrated Version Control System.

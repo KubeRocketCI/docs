@@ -8,7 +8,7 @@
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
-        <copyright>Copyright © 2026 KubeRocketCI.</copyright>
+        <copyright>Copyright © 2027 KubeRocketCI.</copyright>
         <item>
             <title><![CDATA[Scale-to-Zero Kubernetes Environments with KEDA and Envoy Gateway]]></title>
             <link>https://docs.kuberocketci.io/blog/scale-to-zero-environments-keda-envoy-gateway</link>

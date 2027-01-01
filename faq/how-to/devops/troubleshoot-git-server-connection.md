@@ -1,5 +1,21 @@
 # How to Troubleshoot Git Server Connection?
 
+Check the part for your release.
+
+## Release 3.18 and Later
+
+The status of a Git Server has the error text:
+
+```bash
+kubectl -n krci get gitservers.v2.edp.epam.com <git-server-name> -o jsonpath='{.status.error}'
+```
+
+The cause and the correction of each text are in [Git Server Status Errors](https://docs.kuberocketci.io/docs/next/operator-guide/troubleshooting/git-server-errors).
+
+For Bitbucket, the `token` is the Atlassian **API token** as Bitbucket shows it. Do not encode it. The `username` is `x-bitbucket-api-token-auth`. A base64 value from release 3.17 gets `401 Unauthorized`. See [Add Git Server](https://docs.kuberocketci.io/docs/next/user-guide/add-git-server).
+
+## Release 3.17 and Earlier
+
 The reason why you can't connect to the Git server could be the following:
 
 * Incorrect host;
@@ -22,7 +38,7 @@ The private key generated using the command must be added to the platform in the
 
 The passphrase does not need to be specified.
 
-## Bitbucket: 401 Unauthorized or "Invalid Authorization header"
+### Bitbucket: 401 Unauthorized or "Invalid Authorization header"
 
 Bitbucket Cloud [deprecated app passwords](https://developer.atlassian.com/cloud/bitbucket/changelog/#CHANGE-3222) in favour of API tokens. If your Bitbucket pipelines stop reporting status, or the interceptor logs `failed to get PR latest commit message: Invalid Authorization header`, check the Git Server `token`:
 

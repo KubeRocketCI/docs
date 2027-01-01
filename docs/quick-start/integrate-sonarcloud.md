@@ -27,7 +27,7 @@ To integrate SonarCloud with the platform, follow the steps below:
 
 1. Sign in to [SonarCloud](https://sonarcloud.io) with your GitHub account.
 
-2. In the top right corner of the screen, click **+** and select [Create new organization](https://sonarcloud.io/create-organization), select **GitHub**, and continue with your GitHub account/organization:
+2. In the top right corner of the screen, click **+** and select [Create new organization](https://sonarcloud.io/create-organization), select **GitHub**, and continue with the GitHub organization that you use in this guide:
 
     ![Create organization (current UI)](../assets/quick-start/sonarcloud_step2_create_organization_current.png "Create organization (current UI)")
 

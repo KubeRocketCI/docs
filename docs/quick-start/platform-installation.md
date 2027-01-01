@@ -10,7 +10,7 @@ sidebar_label: "Install KubeRocketCI"
 
 # Install KubeRocketCI
 
-To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, and the NGINX Ingress Controller) and then install the platform itself with Helm on a Kubernetes cluster of a [supported version](../supported-versions.md). This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
+To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, the NGINX Ingress Controller, and External Secrets Operator) and then install the platform itself with Helm on a Kubernetes cluster of a [supported version](../supported-versions.md). This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
 
 <div style={{ display: 'flex', justifyContent: 'center' }}>
 <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/ILlY4niCWeU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="allowfullscreen"></iframe>
@@ -46,6 +46,18 @@ To install the NGINX Ingress Controller, run the command below:
 
   ```bash
   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/cloud/deploy.yaml
+  ```
+
+## Install External Secrets Operator
+
+KubeRocketCI connects to GitHub with a GitHub App, and the token of the App expires after one hour. [External Secrets Operator](https://external-secrets.io/) renews the token.
+
+To install External Secrets Operator, run the commands below:
+
+  ```bash
+  helm repo add external-secrets https://charts.external-secrets.io
+  helm repo update
+  helm install external-secrets external-secrets/external-secrets --version 2.14.0 --create-namespace --wait -n external-secrets
   ```
 
 ## Install platform

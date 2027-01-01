@@ -1,7 +1,7 @@
 ---
 
 title: "Integrate Argo CD"
-description: "Guide on integrating Argo CD with KubeRocketCI for Continuous Deployment, including installation steps, Argo CD configuration for GitHub access, and project setup."
+description: "Integrate Argo CD with KubeRocketCI: install Argo CD with Helm, give it access to GitHub with a GitHub App, and create the Argo CD project."
 sidebar_label: "Integrate Argo CD"
 
 ---
@@ -91,34 +91,19 @@ To install Argo CD, follow the steps below:
 
 The next step is to integrate Argo CD with the platform. Proceed with the instructions below:
 
-1. Navigate to the directory that stores the `ed25519` key created during the [GitHub integration](./integrate-github.md).
-
-2. Copy the SSH private key to the Argo CD namespace. Make sure to provide the appropriate value for the `ACCOUNT_NAME` variable:
+1. Create a repository credential in the Argo CD namespace. Argo CD reads the repositories over HTTPS with the GitHub App from the [GitHub integration](./integrate-github.md). Replace `<github_account>` with the name of the GitHub organization, and keep the final slash of `url`. Replace `<app_id>` and `<installation_id>` with the IDs of the App, and `<private_key_file>` with the path to its `.pem` file:
 
     ```bash
-    KRCI_NAMESPACE=krci
-    VCS_HOST="github.com"
-    ACCOUNT_NAME="<github_account>"
-    URL="ssh://git@${VCS_HOST}:22/${ACCOUNT_NAME}"
-    kubectl create secret generic ${KRCI_NAMESPACE} -n argocd \
-    --from-file=sshPrivateKey=ed25519 \
-    --from-literal=url="${URL}"
-    kubectl label --overwrite secret ${KRCI_NAMESPACE} -n argocd "argocd.argoproj.io/secret-type=repo-creds"
+    kubectl create secret generic argocd-github-app -n argocd \
+      --from-literal=type=git \
+      --from-literal=url="https://github.com/<github_account>/" \
+      --from-literal=githubAppID="<app_id>" \
+      --from-literal=githubAppInstallationID="<installation_id>" \
+      --from-file=githubAppPrivateKey="<private_key_file>"
+    kubectl label secret argocd-github-app -n argocd argocd.argoproj.io/secret-type=repo-creds
     ```
 
-3. Add GitHub host to the Argo CD config map with known hosts:
-
-    ```bash
-    VCS_HOST="github.com"
-    KNOWN_HOSTS_FILE="/tmp/ssh_known_hosts"
-    ARGOCD_KNOWN_HOSTS_NAME="argocd-ssh-known-hosts-cm"
-    rm -f ${KNOWN_HOSTS_FILE}
-    kubectl get cm ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd -o jsonpath='{.data.ssh_known_hosts}' > ${KNOWN_HOSTS_FILE}
-    ssh-keyscan ${VCS_HOST} >> ${KNOWN_HOSTS_FILE}
-    kubectl create configmap ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd --from-file ${KNOWN_HOSTS_FILE} -o yaml --dry-run=client | kubectl apply -f -
-    ```
-
-4. Create the argocd-project.yaml file, using, for example, the `krci` name:
+2. Create the argocd-project.yaml file, using, for example, the `krci` name:
 
     <details>
     <summary><b>View: argocd-project.yaml</b></summary>
@@ -170,18 +155,24 @@ The next step is to integrate Argo CD with the platform. Proceed with the instru
             kind: '*'
           # enable access only for specific git server. The example below 'krci' - it is namespace where KubeRocketCI is deployed
           sourceRepos:
-            - ssh://git@github.com:22/<github_account>/*
+            - https://github.com/<github_account>/*
           # enable capability to deploy objects from namespaces
           sourceNamespaces:
             - krci
       ```
 
       :::info
-        Please enter your GitHub account name at `<github_account>`.
+        Replace `<github_account>` with the name of the GitHub organization.
       :::
     </details>
 
-5. Retrieve the Argo CD admin secret and securely save it, as it will be required for further steps:
+3. Apply the argocd-project.yaml file:
+
+    ```bash
+    kubectl apply -f argocd-project.yaml
+    ```
+
+4. Retrieve the Argo CD admin secret and securely save it, as it will be required for further steps:
 
     ```bash
     kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d

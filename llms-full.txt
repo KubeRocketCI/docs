@@ -29555,34 +29555,19 @@ To install Argo CD, follow the steps below:
 
 The next step is to integrate Argo CD with the platform. Proceed with the instructions below:
 
-1. Navigate to the directory that stores the `ed25519` key created during the [GitHub integration](./integrate-github.md).
-
-2. Copy the SSH private key to the Argo CD namespace. Make sure to provide the appropriate value for the `ACCOUNT_NAME` variable:
+1. Create a repository credential in the Argo CD namespace. Argo CD reads the repositories over HTTPS with the GitHub App from the [GitHub integration](./integrate-github.md). Replace `<github_account>` with the name of the GitHub organization, and keep the final slash of `url`. Replace `<app_id>` and `<installation_id>` with the IDs of the App, and `<private_key_file>` with the path to its `.pem` file:
 
     ```bash
-    KRCI_NAMESPACE=krci
-    VCS_HOST="github.com"
-    ACCOUNT_NAME="<github_account>"
-    URL="ssh://git@${VCS_HOST}:22/${ACCOUNT_NAME}"
-    kubectl create secret generic ${KRCI_NAMESPACE} -n argocd \
-    --from-file=sshPrivateKey=ed25519 \
-    --from-literal=url="${URL}"
-    kubectl label --overwrite secret ${KRCI_NAMESPACE} -n argocd "argocd.argoproj.io/secret-type=repo-creds"
+    kubectl create secret generic argocd-github-app -n argocd \
+      --from-literal=type=git \
+      --from-literal=url="https://github.com/<github_account>/" \
+      --from-literal=githubAppID="<app_id>" \
+      --from-literal=githubAppInstallationID="<installation_id>" \
+      --from-file=githubAppPrivateKey="<private_key_file>"
+    kubectl label secret argocd-github-app -n argocd argocd.argoproj.io/secret-type=repo-creds
     ```
 
-3. Add GitHub host to the Argo CD config map with known hosts:
-
-    ```bash
-    VCS_HOST="github.com"
-    KNOWN_HOSTS_FILE="/tmp/ssh_known_hosts"
-    ARGOCD_KNOWN_HOSTS_NAME="argocd-ssh-known-hosts-cm"
-    rm -f ${KNOWN_HOSTS_FILE}
-    kubectl get cm ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd -o jsonpath='{.data.ssh_known_hosts}' > ${KNOWN_HOSTS_FILE}
-    ssh-keyscan ${VCS_HOST} >> ${KNOWN_HOSTS_FILE}
-    kubectl create configmap ${ARGOCD_KNOWN_HOSTS_NAME} -n argocd --from-file ${KNOWN_HOSTS_FILE} -o yaml --dry-run=client | kubectl apply -f -
-    ```
-
-4. Create the argocd-project.yaml file, using, for example, the `krci` name:
+2. Create the argocd-project.yaml file, using, for example, the `krci` name:
 
     <details>
     <summary>View: argocd-project.yaml</summary>
@@ -29634,18 +29619,24 @@ The next step is to integrate Argo CD with the platform. Proceed with the instru
             kind: '*'
           # enable access only for specific git server. The example below 'krci' - it is namespace where KubeRocketCI is deployed
           sourceRepos:
-            - ssh://git@github.com:22/<github_account>/*
+            - https://github.com/<github_account>/*
           # enable capability to deploy objects from namespaces
           sourceNamespaces:
             - krci
       ```
 
       :::info
-        Please enter your GitHub account name at `<github_account>`.
+        Replace `<github_account>` with the name of the GitHub organization.
       :::
     </details>
 
-5. Retrieve the Argo CD admin secret and securely save it, as it will be required for further steps:
+3. Apply the argocd-project.yaml file:
+
+    ```bash
+    kubectl apply -f argocd-project.yaml
+    ```
+
+4. Retrieve the Argo CD admin secret and securely save it, as it will be required for further steps:
 
     ```bash
     kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
@@ -29716,62 +29707,143 @@ With all integrations in place, let's proceed to the [Create Application](./crea
 To initiate work in the KubeRocketCI, integration with a Version Control System (VCS) is essential. This integration facilitates the use of create, clone, and import strategies for handling source code.
 This tutorial focuses on the create strategy, wherein an application is directly created in the integrated VCS solution for subsequent work. Here, you will find instructions on how to integrate KubeRocketCI with GitHub.
 
-:::note
-  Prior to moving forward, ensure you possess an active GitHub account and have successfully deployed the platform.
-:::
+KubeRocketCI connects to GitHub with a GitHub App. External Secrets Operator gets a token of the App and renews it. No secret store is necessary.
+
+Before you start, make sure that you have:
+
+- KubeRocketCI 3.18 or later, installed as described in [Install KubeRocketCI](./platform-installation.md), and [External Secrets Operator](./platform-installation.md#install-external-secrets-operator).
+- A GitHub organization that you own. A GitHub App cannot create repositories in a personal account. If you do not have an organization, [create one](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/creating-a-new-organization-from-scratch).
+
+Use the name of this organization for `<github_account>` and where the next pages ask for the GitHub account name.
 
 :::note
 If integration with a different Version Control System (VCS) is required, refer to the [Add Git Server](../user-guide/add-git-server.md) section for details on configuring alternative VCS providers.
 :::
 
-## Integration Procedure
+## Create the GitHub App
 
-To integrate KubeRocketCI with GitHub, follow the steps below:
+1. In GitHub, open the settings of the organization, navigate to **Developer settings** -> **GitHub Apps**, and click **New GitHub App**.
 
-1. Generate an SSH key pair:
+2. Define the following values:
+
+    - GitHub App name: a name that is unique on GitHub, for example, `<github_account>-krci`
+    - Homepage URL: `https://github.com/<github_account>`
+    - Webhook: clear **Active**. The platform adds a webhook to each repository, and a webhook of the App can start each pipeline twice.
+
+3. In **Repository permissions**, select the following access. Do not select organization or account permissions:
+
+    | Permission | Access | Used to |
+    |:-|:-|:-|
+    | Administration | Read and write | Create repositories and set the default branch |
+    | Commit statuses | Read and write | Show the pipeline result on a commit |
+    | Contents | Read and write | Clone repositories, push code and tags |
+    | Issues | Read and write | Write the pipeline report to a pull request |
+    | Pull requests | Read and write | Read pull requests and write the pipeline report |
+    | Webhooks | Read and write | Add a webhook to each repository |
+    | Workflows | Read and write | Push application templates that contain GitHub Actions workflows |
+
+    GitHub adds read access to **Metadata**.
+
+4. In **Where can this GitHub App be installed?**, select **Only on this account** and click **Create GitHub App**.
+
+5. On the page of the App, write down the **App ID**. In **Private keys**, click **Generate a private key**. The browser downloads a `.pem` file. Keep it in a safe place: the [Argo CD integration](./integrate-argocd.md) also needs it.
+
+6. In the left menu, click **Install App**, and then click **Install** next to the organization. Select **All repositories** and click **Install**.
+
+7. Write down the installation ID. It is the number at the end of the page address: `https://github.com/organizations/<github_account>/settings/installations/<installation_id>`.
+
+## Connect the Platform to GitHub
+
+1. Create a secret with the private key of the App. `<private_key_file>` is the path to the `.pem` file:
 
     ```bash
-    ssh-keygen -t ed25519 -C "email@example.com"
+    kubectl create secret generic github-app-key -n krci --from-file=privateKey="<private_key_file>"
     ```
 
-2. Add the created SSH key (the public part) to the GitHub account:
+2. Create the `ci-github` secret of the Git Server. `secretString` is the webhook secret, and the command generates it:
 
-    1. In the GitHub main page, click your user icon. Navigate to **Settings** -> **SSH and GPG keys** and click **New SSH key**.
-    2. Create the `quick_start` key. Insert your `ed25519.pub` key data and click **Add SSH key**:
+    ```bash
+    kubectl create secret generic ci-github -n krci \
+      --from-literal=username=x-access-token \
+      --from-literal=secretString="$(openssl rand -hex 16)"
+    kubectl label secret ci-github -n krci app.edp.epam.com/secret-type=repository
+    ```
 
-    ![Repo permission](../assets/quick-start/add_ssh_key.png "Repo permission")
+3. Create the `github-app.yaml` file. Replace `<app_id>` and `<installation_id>`, and keep the quotation marks:
 
-3. Generate an `access token` for the GitHub account with read/write access to the API:
+    ```yaml title="github-app.yaml"
+    # Gets a token of the GitHub App
+    apiVersion: generators.external-secrets.io/v1alpha1
+    kind: GithubAccessToken
+    metadata:
+      name: github-app
+      namespace: krci
+    spec:
+      appID: "<app_id>"
+      installID: "<installation_id>"
+      auth:
+        privateKey:
+          secretRef:
+            name: github-app-key
+            key: privateKey
+    ---
+    # Adds the token to the ci-github secret and renews it. The token expires after one hour
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: ci-github
+      namespace: krci
+    spec:
+      refreshInterval: 30m
+      target:
+        name: ci-github
+        creationPolicy: Merge
+      dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: GithubAccessToken
+              name: github-app
+    ---
+    apiVersion: v2.edp.epam.com/v1
+    kind: GitServer
+    metadata:
+      name: github
+      namespace: krci
+    spec:
+      gitProvider: github
+      url: https://github.com
+      secretRef:
+        name: ci-github
+    ```
 
-    1. Log in to GitHub.
-    2. Click the profile account and navigate to **Settings** -> **Developer Settings**.
-    3. Select **Personal access tokens (classic)** and generate a new token with the following permissions:
+4. Apply the file:
 
-        ![Repo permission](../assets/operator-guide/github-scopes-1.png "Repo permission")
+    ```bash
+    kubectl apply -f github-app.yaml
+    ```
 
-        :::note
-          The following (Admin:repo, Admin:org, and User) access is necessary for the platform to retrieve Pull Request commits, their status, and author information.
-        :::
+5. Check the connection:
 
-        ![Admin:repo permission](../assets/operator-guide/github-scopes-2.png "Admin:repo permission")
-        ![Admin:org permission](../assets/operator-guide/github-scopes-4.png "Admin:org permission")
-        ![User permission](../assets/operator-guide/github-scopes-3.png "User permission")
+    ```bash
+    kubectl get externalsecret ci-github -n krci
+    kubectl get gitserver github -n krci
+    ```
 
-    4. Save a new personal access token.
+    The external secret shows `READY` `True`, and the Git Server shows `CONNECTED` `true`. The Git Server can need about 30 seconds.
 
-4. In UI Portal, navigate to **Configuration** -> **Version Control System** -> **Git Servers**. Define the following values and click **Save**:
+    If the external secret is not ready, run `kubectl describe externalsecret ci-github -n krci` and check the App ID, the installation ID, and the private key. If only the Git Server does not connect, see [Git Server Status Errors](../operator-guide/troubleshooting/git-server-errors.md).
 
-    - Git provider: select `GitHub`. The portal names the Git Server `github`.
-    - Host: `github.com`
-    - User: `git`
-    - SSH port: `22`
-    - HTTPS port: `443`
-    - Private SSH key: `your generated SSH private key`
-    - Access token: `your account token generated in GitHub`
+:::note
+If you add a permission to the App later, approve it on the installation page of the organization. Until then, each new token has the old permissions. After the approval, get a new token:
 
-    ![Git Server configuration](../assets/quick-start/github_integration.png "Git Server configuration")
+```bash
+kubectl annotate externalsecret ci-github -n krci force-sync="$(date +%s)" --overwrite
+```
 
-Ensure the Git server has a green status. To store container images, integrate platform with a container registry by navigating to the [Integrate DockerHub](./integrate-container-registry.md) page.
+:::
+
+To store container images, integrate the platform with a container registry by navigating to the [Integrate DockerHub](./integrate-container-registry.md) page.
 
 ---
 
@@ -29799,7 +29871,7 @@ To integrate SonarCloud with the platform, follow the steps below:
 
 1. Sign in to [SonarCloud](https://sonarcloud.io) with your GitHub account.
 
-2. In the top right corner of the screen, click **+** and select [Create new organization](https://sonarcloud.io/create-organization), select **GitHub**, and continue with your GitHub account/organization:
+2. In the top right corner of the screen, click **+** and select [Create new organization](https://sonarcloud.io/create-organization), select **GitHub**, and continue with the GitHub organization that you use in this guide:
 
     ![Create organization (current UI)](../assets/quick-start/sonarcloud_step2_create_organization_current.png "Create organization (current UI)")
 
@@ -29872,7 +29944,7 @@ After completing the SonarQube integration, proceed to integrate the platform wi
 
 # Install KubeRocketCI
 
-To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, and the NGINX Ingress Controller) and then install the platform itself with Helm on a Kubernetes cluster of a [supported version](../supported-versions.md). This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
+To install KubeRocketCI, deploy the prerequisites (Tekton, cert-manager, the NGINX Ingress Controller, and External Secrets Operator) and then install the platform itself with Helm on a Kubernetes cluster of a [supported version](../supported-versions.md). This quick start walks through these steps and ends with your first login to the KubeRocketCI Portal — no prior platform experience required.
 
 <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/ILlY4niCWeU" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="allowfullscreen"></iframe>
 
@@ -29906,6 +29978,18 @@ To install the NGINX Ingress Controller, run the command below:
 
   ```bash
   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/cloud/deploy.yaml
+  ```
+
+## Install External Secrets Operator
+
+KubeRocketCI connects to GitHub with a GitHub App, and the token of the App expires after one hour. [External Secrets Operator](https://external-secrets.io/) renews the token.
+
+To install External Secrets Operator, run the commands below:
+
+  ```bash
+  helm repo add external-secrets https://charts.external-secrets.io
+  helm repo update
+  helm install external-secrets external-secrets/external-secrets --version 2.14.0 --create-namespace --wait -n external-secrets
   ```
 
 ## Install platform
@@ -30044,11 +30128,13 @@ The guide is formally divided into two parts: **CI** and **CD**, corresponding t
 
 ## Prerequisites
 
-Before deploying KubeRocketCI, it is important to ensure that a local Kubernetes cluster is set up. We recommend allocating 4 CPUs and 8 GB of RAM to the cluster. Alternatively, you can use a cloud provider that offers a Kubernetes service with sufficient CPU and RAM capacity. For example, you can check out our [video tutorial](https://www.youtube.com/watch?v=QjZoPnIKDtA) where we demonstrate the installation of the platform via the [Civo Marketplace](../operator-guide/install-via-civo.md). This allows you to skip the installation part of the guide and proceed with adjusting integrations.
+Before deploying KubeRocketCI, it is important to ensure that a local Kubernetes cluster is set up. We recommend allocating 4 CPUs and 8 GB of RAM to the cluster. Alternatively, you can use a cloud provider that offers a Kubernetes service with sufficient CPU and RAM capacity. For example, you can check out our [video tutorial](https://www.youtube.com/watch?v=QjZoPnIKDtA) where we demonstrate the installation of the platform via the [Civo Marketplace](../operator-guide/install-via-civo.md). This allows you to skip the installation part of the guide, except for [External Secrets Operator](./platform-installation.md#install-external-secrets-operator), and proceed with adjusting integrations.
+
+The guide also needs a GitHub organization that you own. KubeRocketCI connects to GitHub with a GitHub App, and a GitHub App cannot create repositories in a personal account.
 
 ## Starting Point
 
-The first step of the guide is to prepare the cluster environment for the KubeRocketCI setup process by installing Tekton, cert-manager, and the NGINX Ingress Controller. Once this is done, you can proceed with the installation of the platform itself. Detailed guidelines for the platform installation can be found in the [Platform Installation](./platform-installation.md) page. Alternatively, you can watch our [video tutorial](https://www.youtube.com/watch?v=QjZoPnIKDtA) which provides a clear demonstration of the installation process.
+The first step of the guide is to prepare the cluster environment for the KubeRocketCI setup process by installing Tekton, cert-manager, the NGINX Ingress Controller, and External Secrets Operator. Once this is done, you can proceed with the installation of the platform itself. Detailed guidelines for the platform installation can be found in the [Platform Installation](./platform-installation.md) page. Alternatively, you can watch our [video tutorial](https://www.youtube.com/watch?v=QjZoPnIKDtA) which provides a clear demonstration of the installation process.
 
 Good luck with your installation!
 
